@@ -1,0 +1,142 @@
+{
+  "Google": {
+    "Advertising": ["doubleclick.net", "googlesyndication.com", "googleadservices.com", "googletagservices.com", "2mdn.net", "admob.com", "adservice.google.com", "imasdk.googleapis.com"],
+    "Analytics": ["google-analytics.com", "googletagmanager.com", "analytics.google.com", "app-measurement.com", "crashlytics.com"],
+    "Consent management": ["fundingchoicesmessages.google.com"]
+  },
+  "Meta": {
+    "Social": ["facebook.net", "facebook.com", "fbcdn.net", "instagram.com"],
+    "Advertising": ["atdmt.com"]
+  },
+  "Amazon": {
+    "Advertising": ["amazon-adsystem.com", "assoc-amazon.com"]
+  },
+  "Microsoft": {
+    "Advertising": ["bat.bing.com", "adnxs.com", "adnxs-simple.com"],
+    "Session replay": ["clarity.ms"]
+  },
+  "LinkedIn (Microsoft)": {
+    "Advertising": ["ads.linkedin.com", "px.ads.linkedin.com", "snap.licdn.com"]
+  },
+  "Adobe": {
+    "Analytics": ["omtrdc.net", "2o7.net", "adobedtm.com", "adobedc.net"],
+    "Advertising": ["demdex.net", "everesttech.net"],
+    "Marketing": ["marketo.net", "marketo.com", "mktoresp.com"]
+  },
+  "Oracle": {
+    "Advertising": ["bluekai.com", "bkrtx.com", "moatads.com", "addthis.com"],
+    "Marketing": ["eloqua.com", "en25.com"]
+  },
+  "X (Twitter)": {
+    "Advertising": ["ads-twitter.com", "analytics.twitter.com"],
+    "Social": ["platform.twitter.com", "syndication.twitter.com"]
+  },
+  "TikTok (ByteDance)": {
+    "Advertising": ["analytics.tiktok.com", "tiktok.com"]
+  },
+  "Snap": {
+    "Advertising": ["sc-static.net", "tr.snapchat.com"]
+  },
+  "Pinterest": {
+    "Advertising": ["ct.pinterest.com", "s.pinimg.com"]
+  },
+  "Reddit": {
+    "Advertising": ["redditstatic.com", "alb.reddit.com", "pixel-config.reddit.com"]
+  },
+  "Yahoo": {
+    "Advertising": ["ads.yahoo.com", "advertising.com"],
+    "Analytics": ["analytics.yahoo.com"]
+  },
+  "Yandex": {
+    "Analytics": ["mc.yandex.ru", "mc.yandex.com"],
+    "Advertising": ["an.yandex.ru"]
+  },
+  "Baidu": {
+    "Analytics": ["hm.baidu.com"],
+    "Advertising": ["pos.baidu.com"]
+  },
+  "Criteo": { "Advertising": ["criteo.com", "criteo.net"] },
+  "Taboola": { "Advertising": ["taboola.com", "skimresources.com"] },
+  "Outbrain": { "Advertising": ["outbrain.com", "zemanta.com"] },
+  "The Trade Desk": { "Advertising": ["adsrvr.org"] },
+  "Magnite": { "Advertising": ["rubiconproject.com", "spotxchange.com", "spotx.tv"] },
+  "PubMatic": { "Advertising": ["pubmatic.com"] },
+  "OpenX": { "Advertising": ["openx.net"] },
+  "Index Exchange": { "Advertising": ["casalemedia.com", "indexww.com"] },
+  "Quantcast": {
+    "Advertising": ["quantserve.com", "quantcount.com"],
+    "Consent management": ["quantcast.com"]
+  },
+  "LiveRamp": { "Advertising": ["rlcdn.com", "pippio.com"] },
+  "LiveIntent": { "Advertising": ["liadm.com", "liveintent.com"] },
+  "Lotame": { "Advertising": ["crwdcntrl.net"] },
+  "Media.net": { "Advertising": ["media.net"] },
+  "Sovrn": { "Advertising": ["lijit.com", "sovrn.com", "viglink.com"] },
+  "Sharethrough": { "Advertising": ["sharethrough.com"] },
+  "TripleLift": { "Advertising": ["3lift.com", "triplelift.com"] },
+  "GumGum": { "Advertising": ["gumgum.com"] },
+  "Teads": { "Advertising": ["teads.tv"] },
+  "Equativ (Smart AdServer)": { "Advertising": ["smartadserver.com"] },
+  "Improve Digital": { "Advertising": ["360yield.com"] },
+  "MediaMath": { "Advertising": ["mathtag.com"] },
+  "ID5": { "Advertising": ["id5-sync.com"] },
+  "33Across": { "Advertising": ["33across.com"] },
+  "Integral Ad Science": { "Advertising": ["adsafeprotected.com"] },
+  "DoubleVerify": { "Advertising": ["doubleverify.com"] },
+  "Yieldmo": { "Advertising": ["yieldmo.com"] },
+  "BidSwitch": { "Advertising": ["bidswitch.net"] },
+  "Adform": { "Advertising": ["adform.net"] },
+  "Ezoic": { "Advertising": ["ezoic.net", "ezojs.com"] },
+  "Mediavine": { "Advertising": ["mediavine.com"] },
+  "Raptive (AdThrive)": { "Advertising": ["adthrive.com"] },
+  "AppLovin": { "Advertising": ["applovin.com", "applvn.com"] },
+  "Unity": { "Advertising": ["unityads.unity3d.com", "supersonicads.com"] },
+  "InMobi": { "Advertising": ["inmobi.com"] },
+  "Awin": { "Advertising": ["awin1.com", "dwin1.com"] },
+  "CJ (Publicis)": { "Advertising": ["anrdoezrs.net", "dpbolvw.net", "jdoqocy.com", "tkqlhce.com", "emjcd.com"] },
+  "Rakuten": { "Advertising": ["linksynergy.com"] },
+  "Comscore": { "Analytics": ["scorecardresearch.com", "comscore.com"] },
+  "Nielsen": { "Analytics": ["imrworldwide.com", "exelator.com"] },
+  "Mixpanel": { "Analytics": ["mixpanel.com", "mxpnl.com"] },
+  "Amplitude": { "Analytics": ["amplitude.com"] },
+  "Segment (Twilio)": { "Analytics": ["segment.com", "segment.io"] },
+  "Heap": { "Analytics": ["heapanalytics.com", "heap.io"] },
+  "Chartbeat": { "Analytics": ["chartbeat.com", "chartbeat.net"] },
+  "Parse.ly": { "Analytics": ["parsely.com", "parse.ly"] },
+  "New Relic": { "Analytics": ["nr-data.net", "newrelic.com"] },
+  "Optimizely": { "Analytics": ["optimizely.com"] },
+  "VWO (Wingify)": { "Analytics": ["visualwebsiteoptimizer.com", "vwo.com"] },
+  "Matomo": { "Analytics": ["matomo.cloud"] },
+  "Plausible": { "Analytics": ["plausible.io"] },
+  "StatCounter": { "Analytics": ["statcounter.com"] },
+  "Cloudflare": { "Analytics": ["cloudflareinsights.com"] },
+  "Branch": { "Analytics": ["branch.io", "app.link"] },
+  "AppsFlyer": { "Analytics": ["appsflyer.com"] },
+  "Adjust": { "Analytics": ["adjust.com"] },
+  "Hotjar": { "Session replay": ["hotjar.com", "hotjar.io"] },
+  "FullStory": { "Session replay": ["fullstory.com"] },
+  "LogRocket": { "Session replay": ["logrocket.com", "logrocket.io", "lr-ingest.io"] },
+  "Mouseflow": { "Session replay": ["mouseflow.com"] },
+  "Crazy Egg": { "Session replay": ["crazyegg.com"] },
+  "Smartlook": { "Session replay": ["smartlook.com"] },
+  "Lucky Orange": { "Session replay": ["luckyorange.com"] },
+  "Contentsquare": { "Session replay": ["contentsquare.net"] },
+  "Inspectlet": { "Session replay": ["inspectlet.com"] },
+  "HubSpot": { "Marketing": ["hubspot.com", "hs-analytics.net", "hs-scripts.com", "hs-banner.com", "hsadspixel.net", "usemessages.com"] },
+  "Salesforce": { "Marketing": ["pardot.com", "krxd.net", "exacttarget.com", "evergage.com"] },
+  "Mailchimp (Intuit)": { "Marketing": ["list-manage.com", "chimpstatic.com", "mailchimp.com"] },
+  "Klaviyo": { "Marketing": ["klaviyo.com"] },
+  "Braze": { "Marketing": ["braze.com", "appboy.com"] },
+  "ActiveCampaign": { "Marketing": ["trackcmp.net"] },
+  "Disqus": { "Social": ["disqus.com", "disquscdn.com"] },
+  "ShareThis": { "Social": ["sharethis.com"] },
+  "AddToAny": { "Social": ["addtoany.com"] },
+  "OneTrust": { "Consent management": ["onetrust.com", "cookielaw.org", "cookiepro.com"] },
+  "Usercentrics (Cookiebot)": { "Consent management": ["cookiebot.com", "usercentrics.eu"] },
+  "Sourcepoint": { "Consent management": ["sourcepoint.com", "privacy-mgmt.com"] },
+  "TrustArc": { "Consent management": ["trustarc.com", "truste.com"] },
+  "Didomi": { "Consent management": ["didomi.io"] },
+  "Blockthrough": { "Anti-adblock": ["btloader.com"] },
+  "Admiral": { "Anti-adblock": ["getadmiral.com"] },
+  "Sentry": { "Error monitoring": ["sentry.io"] }
+}

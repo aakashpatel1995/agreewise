@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+  <!-- Agreewise mark: a speech bubble (plain words) with a tick (an informed yes).
+       This file is the source for the PNG icons next to it. -->
+  <defs>
+    <linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#17B897"/>
+      <stop offset="1" stop-color="#0B7F72"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="30" fill="url(#g)"/>
+  <path d="M34 36h60a10 10 0 0 1 10 10v30a10 10 0 0 1-10 10H62L44 100V86H34a10 10 0 0 1-10-10V46a10 10 0 0 1 10-10z" fill="#fff"/>
+  <path d="M47 61l11 11 23-23" fill="none" stroke="#0B7F72" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

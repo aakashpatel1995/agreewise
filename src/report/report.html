@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Agreewise: who is tracking you</title>
+    <link rel="stylesheet" href="../theme.css" />
+    <link rel="stylesheet" href="report.css" />
+  </head>
+  <body>
+    <header>
+      <img src="../../icons/icon48.png" alt="" width="30" height="30" />
+      <span class="wordmark">Agree<b>wise</b></span>
+      <select id="language" aria-label="Language"></select>
+    </header>
+
+    <h1 data-t>Who is tracking you</h1>
+
+    <section id="ask" class="card">
+      <p data-t>This report looks at every cookie in your browser and shows which companies use them to follow you, on how many sites, and for how long.</p>
+      <p data-t>To do that, Chrome will ask whether Agreewise may read cookies for all websites. The report is built on your device. Nothing is sent anywhere.</p>
+      <button id="start" type="button" class="btn primary" data-t>Show my tracking report</button>
+    </section>
+
+    <main id="report" hidden>
+      <div class="stats">
+        <div class="card stat"><span id="stat-companies" class="number">0</span><span data-t>companies tracking you</span></div>
+        <div class="card stat"><span id="stat-sites" class="number">0</span><span data-t>sites they follow you on</span></div>
+        <div class="card stat"><span id="stat-cookies" class="number">0</span><span data-t>tracking cookies</span></div>
+      </div>
+
+      <section class="card">
+        <p id="compare" data-t></p>
+        <p id="result" class="note" data-t hidden></p>
+        <div class="buttons">
+          <button id="remove-all" type="button" class="btn primary" data-t>Remove all tracking cookies</button>
+          <button id="refresh" type="button" class="btn" data-t>Check again</button>
+          <button id="stop" type="button" class="btn" data-t>Stop access to all sites</button>
+        </div>
+        <p class="note" data-t>Cookies that keep you signed in are never removed. Sites can set tracking cookies again the next time you visit, so check back to see who returns.</p>
+      </section>
+
+      <section class="card">
+        <table>
+          <thead>
+            <tr>
+              <th data-t>Company</th>
+              <th data-t>Sites</th>
+              <th data-t>Cookies</th>
+              <th data-t>First seen here</th>
+              <th data-t>Kept until</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="companies"></tbody>
+        </table>
+      </section>
+    </main>
+
+    <script src="report.js" type="module"></script>
+  </body>
+</html>

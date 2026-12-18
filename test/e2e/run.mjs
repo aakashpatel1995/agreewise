@@ -1,0 +1,227 @@
+// Copyright (C) 2026 Aakash Patel. Part of Agreewise.
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// End-to-end test: loads the real extension into Chrome, clicks its toolbar
+// icon on a local fixture site, and checks what the side panel shows.
+// Run with: npm run test:e2e
+import puppeteer from 'puppeteer';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { startServer } from './server.mjs';
+
+const extensionPath = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
+const results = [];
+const check = (name, ok, detail = '') => {
+  results.push(ok);
+  console.log(`${ok ? 'PASS' : 'FAIL'}  ${name} ${ok ? '' : detail}`);
+};
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+const { server, origin } = await startServer();
+const browser = await puppeteer.launch({
+  headless: true,
+  pipe: true,
+  enableExtensions: [extensionPath],
+  args: ['--window-size=1400,900'],
+});
+
+try {
+  const workerTarget = await browser.waitForTarget((t) => t.type() === 'service_worker' && t.url().endsWith('background.js'), { timeout: 15000 });
+  const extensionId = new URL(workerTarget.url()).host;
+  const extension = (await browser.extensions()).get(extensionId);
+
+  const page = await browser.newPage();
+  await page.goto(origin + '/', { waitUntil: 'load' });
+
+  // Click the toolbar icon: grants activeTab for this tab and opens the side panel.
+  // The simulated click is occasionally lost while the test browser is still starting, so try a few times.
+  let panelTarget;
+  for (let attempt = 0; attempt < 4 && !panelTarget; attempt++) {
+    await page.triggerExtensionAction(extension);
+    panelTarget = await browser.waitForTarget((t) => t.url().endsWith('panel.html'), { timeout: 4000 }).catch(() => null);
+  }
+  if (!panelTarget) throw new Error('the side panel did not open');
+  const panel = await panelTarget.asPage();
+  const errors = [];
+  panel.on('pageerror', (e) => errors.push(String(e)));
+  panel.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
+  await panel.waitForSelector('#report:not([hidden])', { timeout: 10000 }).catch(async () => {
+    console.log('panel never showed a report:', errors.join(' | '), await panel.evaluate(() => document.body.innerText));
+    throw new Error('panel did not load');
+  });
+  await sleep(300);
+
+  const text = () => panel.evaluate(() => document.body.innerText);
+  const names = () => panel.$$eval('.item-name', (els) => els.map((e) => e.firstChild.textContent));
+  let t = await text();
+  let n = await names();
+  console.log('   items seen:', n.join(', '));
+
+  check('panel shows the site', t.includes('localhost'), t);
+  check('lists cookies and storage keys', ['_ga', 'mystery_cookie', 'cart', '_hjSessionUser_123'].every((x) => n.includes(x)), n.join(','));
+  // Details are collapsed, so read the full text rather than only what is visible.
+  // The fixture asks for 2 years; Chrome caps every cookie at 400 days.
+  const gaRow = await panel.$$eval('details li', (els) => els.map((e) => e.textContent).find((x) => x.startsWith('_ga')) ?? '');
+  check('explains a known cookie from the database', gaRow.includes('Google') && gaRow.includes('kept 13 months'), gaRow);
+  check('groups by category with plain labels', t.includes('Measuring visitors') && t.includes('Purpose unknown'), t);
+  console.log('   HttpOnly cookie visible with activeTab only:', n.includes('sessionid'));
+  check('first look shows no "new" line', await panel.$eval('#stored-new', (e) => e.hidden));
+
+  // "Accept" the fixture banner, then check again.
+  await page.click('#accept');
+  await panel.click('#recheck');
+  await sleep(500);
+  t = await text();
+  check('after accepting, new marketing cookies are reported', /2 new since you opened this panel: 2 advertising and tracking\./.test(t), t);
+  check('new items are badged', (await panel.$$eval('.badge-new', (els) => els.length)) === 2);
+
+  // ---- How long, and one-click remove ----
+  check('says how long things are kept', /longest-lived cookie \(_ga\) is kept for 13 months/.test(t) && /with no end date/.test(t), t);
+  await panel.click('#remove-tracking');
+  await panel.waitForSelector('#remove-note:not([hidden])', { timeout: 8000 }).catch(() => {});
+  n = await names();
+  check('one click removes tracking items and keeps the rest', !n.includes('_ga') && !n.includes('_fbp') && n.includes('mystery_cookie') && n.includes('cart'), n.join(','));
+  check('the page really lost them', await page.evaluate(() => !document.cookie.includes('_ga=') && localStorage.getItem('cart') !== null));
+  await panel.click('#remove-all');
+  check('removing everything asks for a second click', (await panel.$eval('#remove-all', (e) => e.textContent)).includes('Click again') && (await page.evaluate(() => localStorage.getItem('cart') !== null)));
+  await panel.click('#remove-all');
+  await panel.waitForFunction(() => /Removed \d+ items/.test(document.getElementById('remove-note').textContent), { timeout: 8000 }).catch(() => {});
+  check('second click removes the rest', await page.evaluate(() => localStorage.getItem('cart') === null && !document.cookie.includes('mystery_cookie')));
+  console.log('   after remove-all:', await panel.$eval('#remove-note', (e) => e.textContent));
+
+  // ---- The banner ----
+  const waitText = (needle, ms = 15000) =>
+    panel.waitForFunction((n) => document.getElementById('banner').innerText.includes(n), { timeout: ms }, needle).then(() => true, () => false);
+  check('finds the banner and names its maker', await waitText('A cookie banner is showing (made by cookieconsent2 legacy)'), await panel.$eval('#banner', (e) => e.innerText));
+  const banner = () => panel.$eval('#banner', (e) => e.innerText);
+  check('explains the consent framework before answering', (await banner()).includes('asks on behalf of 4 companies') && (await banner()).includes('Build an advertising profile of you'), await banner());
+  check('decline button is offered', !(await panel.$eval('#decline', (e) => e.hidden)));
+  check('nothing was clicked without the user', await page.evaluate(() => !document.cookie.includes('cc_cookie=')));
+
+  await panel.click('#decline');
+  check('declines and verifies', await waitText('Declined (made by cookieconsent2 legacy). We checked afterwards'), await banner());
+  check('the page really recorded a refusal', await page.evaluate(() => document.cookie.includes('cc_cookie=necessary')));
+  check('framework answer is shown after declining', await waitText('Your current answer allows 0 of 11 purposes and 0 of 4 companies. 2 more are switched on under "legitimate interest"'), await banner());
+  check('purposes show refused / on without asking', /Show basic adverts\s*on without asking/.test(await banner()) && /Build an advertising profile of you\s*refused/.test(await banner()), await banner());
+
+  // ---- The privacy policy ----
+  // Chrome's real on-device model is not available in an automated test
+  // browser, so the four AI interfaces are replaced by simple stand-ins.
+  const policyText = () => panel.$eval('#policy', (e) => e.innerText);
+  check('finds the policy link', (await policyText()).includes(origin + '/privacy'), await policyText());
+  const withoutAi = await policyText();
+  console.log('   without on-device AI ->', withoutAi.includes('cannot run') ? 'says so plainly' : 'offers to explain');
+
+  await panel.evaluate(() => {
+    const ready = { availability: async () => 'available' };
+    globalThis.Summarizer = { ...ready, create: async (o) => ({
+      summarize: async (t) => (o.type === 'key-points' ? '- They collect your email and address.\n- They share your email with advertisers.' : 'In brief: ' + t.slice(0, 60)),
+      destroy() {},
+    }) };
+    globalThis.LanguageModel = { ...ready, create: async () => {
+      const session = {
+        clone: async () => session,
+        destroy() {},
+        prompt: async () => JSON.stringify({ findings: [
+          { topic: 'retention', answer: 'Order history is kept for seven years.', quote: 'We keep your order history for seven years.' },
+          { topic: 'sold', answer: 'They sell your data to anyone.', quote: 'We sell all your personal data to anyone who pays.' },
+        ] }),
+      };
+      return session;
+    } };
+    globalThis.LanguageDetector = { ...ready, create: async () => ({ detect: async () => [{ detectedLanguage: 'en', confidence: 0.99 }] }) };
+    globalThis.Translator = { ...ready, create: async ({ targetLanguage }) => ({ translate: async (t) => `[${targetLanguage}] ${t}` }) };
+  });
+  await panel.click('#recheck'); // a fresh look at the page, now with "AI" present
+  await panel.waitForSelector('#explain:not([hidden])', { timeout: 10000 }).catch(() => {});
+  check('offers to explain when on-device AI is present', !(await panel.$eval('#explain', (e) => e.hidden)), await policyText());
+  await panel.click('#explain');
+  await panel.waitForSelector('#policy-result:not([hidden])', { timeout: 15000 }).catch(() => {});
+  let p = await policyText();
+  check('shows the summary points', p.includes('They share your email with advertisers.'), p);
+  check('shows a finding with the policy’s own words', p.includes('How long they keep it') && p.includes('“We keep your order history for seven years.”'), p);
+  check('drops a claim whose quote is not in the policy', !p.includes('sell your data to anyone'), p);
+  check('lists the policy sections', ['What we collect', 'Sharing', 'Retention'].every((x) => p.includes(x)), p);
+  await panel.$$eval('#policy-sections summary', (els) => els[1].click());
+  await sleep(500);
+  check('explains one section on demand', (await policyText()).includes('In brief: We share your email address'), await policyText());
+
+  // ---- Language ----
+  await panel.select('#language', 'es');
+  await sleep(1200);
+  const es = await panel.evaluate(() => document.body.innerText);
+  check('panel is translated on the device', es.includes('[es] What this site stores on your device') && es.includes('[es] They share your email with advertisers.'), es.slice(0, 400));
+  check('quotes stay in the policy’s own words', es.includes('“We keep your order history for seven years.”'));
+  check('cookie names are not translated', (await names()).includes('cc_cookie'));
+  check('language choice is remembered', (await panel.evaluate(() => chrome.storage.local.get('language'))).language === 'es');
+  await panel.select('#language', 'en');
+  await sleep(600);
+  check('switching back restores English', (await panel.evaluate(() => document.body.innerText)).includes('What this site stores on your device') && !(await panel.evaluate(() => document.body.innerText)).includes('[es]'));
+
+  // A tab the icon was never clicked on is not readable.
+  const other = await browser.newPage();
+  await other.goto(origin + '/privacy', { waitUntil: 'load' });
+  await other.bringToFront();
+  await sleep(800);
+  const otherState = await panel.evaluate(() => ({ noAccess: !document.getElementById('no-access').hidden, text: document.body.innerText }));
+  console.log('   second tab without a click ->', otherState.noAccess ? 'no access (asks for a click)' : 'readable');
+
+  // Optional: save pictures of the panel (SHOTS=/some/folder npm run test:e2e).
+  if (process.env.SHOTS) {
+    await page.bringToFront();
+    await panel.setViewport({ width: 400, height: 900 });
+    await panel.$$eval('#stored-groups details', (els) => els[0] && (els[0].open = true));
+    await sleep(300);
+    await panel.screenshot({ path: path.join(process.env.SHOTS, 'panel.png'), fullPage: true });
+  }
+
+  // ---- The tracking report ----
+  // Chrome's permission prompt cannot be clicked by a test, so the prompt and
+  // the browser-wide cookie list are replaced by stand-ins.
+  const report = await browser.newPage();
+  const reportErrors = [];
+  report.on('pageerror', (e) => reportErrors.push(String(e)));
+  await report.goto(`chrome-extension://${extensionId}/src/report/report.html`);
+  await report.waitForSelector('#start');
+  check('report asks before reading anything', await report.$eval('#report', (e) => e.hidden));
+  await report.evaluate(() => {
+    const soon = Date.now() / 1000 + 86400 * 200;
+    const mk = (name, domain) => ({ name, domain, path: '/', secure: true, storeId: '0', expirationDate: soon });
+    globalThis.__jar = [mk('_ga', '.shop.com'), mk('_ga', '.news.com'), mk('_fbp', '.shop.com'), mk('uid', '.doubleclick.net'), mk('SAPISID', '.google.com'), mk('lang', '.shop.com')];
+    chrome.permissions.request = async () => true;
+    chrome.cookies.getAll = async () => [...globalThis.__jar];
+    chrome.cookies.remove = async ({ url, name }) => {
+      const before = globalThis.__jar.length;
+      globalThis.__jar = globalThis.__jar.filter((c) => !(c.name === name && url.includes(c.domain.replace(/^\./, ''))));
+      return globalThis.__jar.length < before ? { name } : null;
+    };
+  });
+  await report.click('#start');
+  await report.waitForSelector('#report:not([hidden])', { timeout: 8000 }).catch(() => {});
+  let r = await report.evaluate(() => document.body.innerText);
+  check('report counts companies, sites and cookies', (await report.$eval('#stat-cookies', (e) => e.textContent)) === '4' && (await report.$eval('#stat-sites', (e) => e.textContent)) === '3', r);
+  check('report names the companies', r.includes('Google') && r.includes('Facebook'), r);
+  check('first check says so', r.includes('This is your first check'), r);
+  await report.click('#remove-all');
+  await report.waitForFunction(() => /Removed 4 tracking cookies/.test(document.body.innerText), { timeout: 8000 }).catch(() => {});
+  const jar = await report.evaluate(() => globalThis.__jar.map((c) => c.name));
+  check('one click removes trackers but keeps sign-in and ordinary cookies', jar.join(',') === 'SAPISID,lang', jar.join(','));
+  await report.evaluate(() => globalThis.__jar.push({ name: '_fbp', domain: '.shop.com', path: '/', secure: true, storeId: '0', expirationDate: Date.now() / 1000 + 999 }));
+  await report.click('#refresh');
+  await report.waitForFunction(() => /Since your last check/.test(document.body.innerText), { timeout: 8000 }).catch(() => {});
+  r = await report.$eval('#compare', (e) => e.textContent);
+  check('next check says who is still tracking', r === 'Since your last check earlier today: 1 still tracking you, 0 new, 2 gone.', r);
+  check('no script errors in the report', reportErrors.length === 0, reportErrors.join(' | '));
+  if (process.env.SHOTS) {
+    await report.setViewport({ width: 1000, height: 800 });
+    await report.screenshot({ path: path.join(process.env.SHOTS, 'report.png'), fullPage: true });
+  }
+  await report.close();
+
+  check('no script errors in the panel', errors.length === 0, errors.join(' | '));
+} finally {
+  await browser.close();
+  server.close();
+}
+console.log(`\n${results.filter(Boolean).length}/${results.length} passed`);
+process.exit(results.every(Boolean) ? 0 : 1);

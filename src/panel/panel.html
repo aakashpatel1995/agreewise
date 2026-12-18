@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Agreewise</title>
+    <link rel="stylesheet" href="../theme.css" />
+    <link rel="stylesheet" href="panel.css" />
+  </head>
+  <body>
+    <header>
+      <img src="../../icons/icon48.png" alt="" width="26" height="26" />
+      <span class="wordmark">Agree<b>wise</b></span>
+      <select id="language" aria-label="Language"></select>
+    </header>
+
+    <!-- Shown when we cannot look at the current tab. -->
+    <section id="no-access" class="card" hidden>
+      <p id="no-access-text" data-t></p>
+    </section>
+
+    <main id="report" hidden>
+      <p id="site"></p>
+
+      <section id="stored" class="card">
+        <h2 data-t>What this site stores on your device</h2>
+        <p id="stored-summary" data-t></p>
+        <div id="stored-groups"></div>
+        <p id="stored-retention" data-t></p>
+        <p id="stored-new" class="note" data-t hidden></p>
+        <div class="buttons">
+          <button id="recheck" type="button" class="btn" data-t>Check again</button>
+          <button id="remove-tracking" type="button" class="btn primary" data-t hidden>Remove tracking items</button>
+          <button id="remove-all" type="button" class="btn" data-t hidden>Remove everything</button>
+        </div>
+        <p id="remove-note" class="note" data-t hidden></p>
+      </section>
+
+      <section id="banner" class="card">
+        <h2 data-t>What the cookie banner is asking</h2>
+        <p id="banner-status" data-t></p>
+        <button id="decline" type="button" class="btn primary" data-t hidden>Decline non-essential cookies</button>
+        <div id="reach-box" hidden>
+          <p id="reach-text" class="note" data-t></p>
+          <button id="reach" type="button" class="btn primary" data-t>Allow and decline</button>
+        </div>
+        <div id="tcf" hidden>
+          <p id="tcf-summary" data-t></p>
+          <ul id="tcf-purposes"></ul>
+        </div>
+        <label class="auto">
+          <input id="auto" type="checkbox" class="switch" />
+          <span data-t>Decline automatically on every site</span>
+        </label>
+        <p class="note" data-t>Off by default. If you turn it on, Chrome will ask you to let Agreewise act on all websites.</p>
+      </section>
+
+      <section id="policy" class="card">
+        <h2 data-t>What the privacy policy says</h2>
+        <p id="policy-status" data-t></p>
+        <p id="policy-link" hidden><a id="policy-url" target="_blank" rel="noreferrer"></a></p>
+        <button id="explain" type="button" class="btn primary" data-t hidden>Explain this policy</button>
+        <p id="policy-progress" class="note" data-t hidden></p>
+
+        <div id="policy-result" hidden>
+          <h3 data-t>In short</h3>
+          <ul id="policy-points"></ul>
+          <h3 data-t>The details, with the policy's own words</h3>
+          <div id="policy-findings"></div>
+          <h3 data-t>Section by section</h3>
+          <div id="policy-sections"></div>
+          <p class="note" data-t>Written by an AI model running on your device. It can be wrong: check the quotes, and read the policy itself for anything important. This is not legal advice.</p>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <p><button id="open-report" type="button" class="link" data-t>Who has been tracking me across all sites?</button></p>
+      <p data-t>Agreewise only looks at a tab when you click its icon there. Nothing leaves your device.</p>
+    </footer>
+
+    <script src="panel.js" type="module"></script>
+  </body>
+</html>
