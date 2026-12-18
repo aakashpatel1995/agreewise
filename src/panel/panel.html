@@ -76,12 +76,24 @@
         <p id="ai-status" class="note"></p>
 
         <div id="policy-result" hidden>
+          <!-- At a glance: readable in a few seconds. -->
+          <div id="policy-tiles" class="tiles"></div>
+          <p id="policy-kept" class="kept" data-t hidden></p>
+          <div id="policy-collects" hidden>
+            <h3 data-t>The policy mentions collecting</h3>
+            <div id="policy-chips" class="chips"></div>
+          </div>
+
           <h3 data-t>In short</h3>
           <ul id="policy-points"></ul>
-          <h3 data-t>The details, with the policy's own words</h3>
-          <div id="policy-findings"></div>
-          <h3 data-t>Section by section</h3>
-          <div id="policy-sections"></div>
+
+          <details id="policy-more">
+            <summary><span class="label" data-t>Show the details</span></summary>
+            <h3 data-t>The details, with the policy's own words</h3>
+            <div id="policy-findings"></div>
+            <h3 data-t>Section by section</h3>
+            <div id="policy-sections"></div>
+          </details>
           <p class="note" data-t>Written by an AI model running on your device. It can be wrong: check the quotes, and read the policy itself for anything important. This is not legal advice.</p>
         </div>
       </section>

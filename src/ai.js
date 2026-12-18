@@ -13,6 +13,7 @@
 // These APIs only exist in pages (not service workers), so the panel calls them.
 
 import { checkFindings, chunkText, parseKeyPoints, TOPICS } from './lib/policy.js';
+import { GLANCE_SCHEMA, normaliseGlance } from './lib/glance.js';
 
 const CHUNK = 3000; // characters per piece, as Chrome's summarisation guide suggests
 const MAX_QUESTION_CHUNKS = 8; // question-answering is slow; read at most ~24,000 characters
@@ -116,7 +117,7 @@ export async function translate(text, from, to, onDownload) {
 }
 
 /**
- * Summarise English text into a list of key points. Long text is summarised
+ * Summarise English text into key points. Returns { points: [strings], digest }. Long text is summarised
  * piece by piece, then the pieces' summaries are summarised ("summary of summaries").
  */
 export async function summarise(text, { onProgress, onDownload, models } = {}) {
@@ -147,7 +148,8 @@ export async function summarise(text, { onProgress, onDownload, models } = {}) {
     }
     // Never come back empty-handed: if the model gave no list, use the part summaries as they are.
     if (!points.length) points = current.split('\n').map((line) => line.trim()).filter(Boolean).slice(0, 8);
-    return points;
+    // `digest` is the shortened text the points were written from; the tiles are answered from it.
+    return { points, digest: current.slice(0, CHUNK * 2) };
   } finally {
     if (!models?.points) pointsMaker.destroy?.(); // shared models are kept for the next text in the queue
   }
@@ -191,6 +193,37 @@ For the excerpt you are given, list findings. Each finding has:
 - "answer": one short plain sentence saying what the policy states. No legal jargon.
 - "quote": a sentence copied EXACTLY, word for word, from the excerpt that proves the answer.
 Only report what the excerpt actually says. If it says nothing relevant, return an empty list.`;
+
+/**
+ * The yes/no tiles: one short question round over the summary, so it is quick.
+ * @returns { verdicts: { ads, shared, sold, deletable }, retention }
+ */
+export async function glance(digest, { models } = {}) {
+  const session = await (models?.session ?? api('LanguageModel').create({ ...TEXT_EN, initialPrompts: [{ role: 'system', content: SYSTEM_PROMPT }] }));
+  const turn = await session.clone();
+  try {
+    const reply = await withTimeout(
+      turn.prompt(
+        `From this summary of a privacy policy, answer each question with "yes", "no" or "not_stated". Answer "not_stated" unless the summary clearly says so.
+- ads: is personal data used for advertising or marketing?
+- shared: is personal data shared with other companies or partners?
+- sold: is personal data sold?
+- deletable: can the user ask for their data to be deleted?
+- retention: how long is data kept, in at most five words (for example "2 years"), or "not_stated".
+
+Summary:
+${digest}`,
+        { responseConstraint: GLANCE_SCHEMA },
+      ),
+      120_000,
+      'filling in the overview',
+    );
+    return normaliseGlance(JSON.parse(reply));
+  } finally {
+    turn.destroy?.();
+    if (!models?.session) session.destroy?.();
+  }
+}
 
 /**
  * Ask the on-device model what the policy says about each topic.

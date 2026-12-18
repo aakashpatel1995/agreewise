@@ -1,6 +1,6 @@
 {
   "name": "agreewise",
-  "version": "0.2.3",
+  "version": "0.3.0",
   "description": "Browser extension that explains cookie banners and privacy policies on your device, in your language",
   "private": true,
   "type": "module",

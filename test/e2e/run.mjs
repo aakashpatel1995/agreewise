@@ -113,7 +113,8 @@ try {
   // ---- The privacy policy ----
   // Chrome's real on-device model is not available in an automated test
   // browser, so the four AI interfaces are replaced by simple stand-ins.
-  const policyText = () => panel.$eval('#policy', (e) => e.innerText);
+  // Details are collapsed by default, so read all text, skipping parts that are hidden outright.
+  const policyText = () => panel.$eval('#policy', (e) => { const c = e.cloneNode(true); c.querySelectorAll('[hidden]').forEach((n) => n.remove()); return [...c.querySelectorAll('h2,h3,p,li,span,a,blockquote,button')].filter((n) => !n.querySelector('h2,h3,p,li,span,a,blockquote,button')).map((n) => n.textContent.trim()).filter(Boolean).join('\n'); });
   check('finds the policy link', (await policyText()).includes(origin + '/privacy'), await policyText());
   const withoutAi = await policyText();
   console.log('   without on-device AI ->', withoutAi.includes('cannot run') ? 'says so plainly' : 'offers to explain');
@@ -128,7 +129,7 @@ try {
       const session = {
         clone: async () => session,
         destroy() {},
-        prompt: async () => JSON.stringify({ findings: [
+        prompt: async (text) => text.includes('answer each question') ? JSON.stringify({ ads: 'yes', shared: 'yes', sold: 'not_stated', deletable: 'banana', retention: 'seven years' }) : JSON.stringify({ findings: [
           { topic: 'retention', answer: 'Order history is kept for seven years.', quote: 'We keep your order history for seven years.' },
           { topic: 'sold', answer: 'They sell your data to anyone.', quote: 'We sell all your personal data to anyone who pays.' },
         ] }),
@@ -151,11 +152,15 @@ try {
   check('the spinner goes away when it is done', await panel.$eval('#policy-working', (e) => e.hidden));
   let p = await policyText();
   check('shows the summary points', p.includes('They share your email with advertisers.'), p);
+  const tileText = await panel.$$eval('#policy-tiles .tile', (els) => els.map((e) => `${e.className.replace('tile ', '')}:${e.querySelector('.answer').textContent}:${e.querySelector('.question').textContent}`));
+  check('at-a-glance tiles show yes / no / not stated', tileText.join('|') === 'warn:Yes:Used for advertising|warn:Yes:Shared with other companies|muted:Not stated:Sold|muted:Not stated:You can ask to delete it', tileText.join('|'));
+  check('a "kept for" banner and data-type chips are shown', (await panel.$eval('#policy-kept', (e) => e.textContent)) === 'Kept for: seven years' && (await panel.$$eval('.chip', (els) => els.map((e) => e.textContent).join())) === 'Email address,Home address,Pages you visit', await panel.$$eval('.chip', (els) => els.map((e) => e.textContent).join()));
+  check('the long details are tucked away until asked for', !(await panel.$eval('#policy-more', (e) => e.open)));
   check('shows a finding with the policy’s own words', p.includes('How long they keep it') && p.includes('“We keep your order history for seven years.”'), p);
   check('drops a claim whose quote is not in the policy', !p.includes('sell your data to anyone'), p);
   check('lists the policy sections', ['What we collect', 'Sharing', 'Retention'].every((x) => p.includes(x)), p);
   await panel.$$eval('#policy-sections summary', (els) => els[1].click());
-  await panel.waitForFunction(() => document.getElementById('policy').innerText.includes('In brief:'), { timeout: 8000 }).catch(() => {});
+  await panel.waitForFunction(() => document.getElementById('policy').textContent.includes('In brief:'), { timeout: 8000 }).catch(() => {});
   check('explains one section on demand', (await policyText()).includes('In brief: We share your email address'), await policyText());
 
   // ---- Language ----
@@ -163,7 +168,9 @@ try {
   await sleep(1200);
   const es = await panel.evaluate(() => document.body.innerText);
   check('panel is translated on the device', es.includes('[es] What this site stores on your device') && es.includes('[es] They share your email with advertisers.'), es.slice(0, 400));
-  check('quotes stay in the policy’s own words', es.includes('“We keep your order history for seven years.”'));
+  // The quote sits in the collapsed details, so read its text directly.
+  check('quotes stay in the policy’s own words', (await panel.$eval('#policy-findings', (e) => e.textContent)).includes('“We keep your order history for seven years.”'));
+  check('the tiles are translated too', es.includes('[es] Used for advertising') && es.includes('[es] Yes'), es.slice(0, 600));
   check('cookie names are not translated', (await names()).includes('cc_cookie'));
   check('language choice is remembered', (await panel.evaluate(() => chrome.storage.local.get('language'))).language === 'es');
   await panel.select('#language', 'en');
