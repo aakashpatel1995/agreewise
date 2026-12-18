@@ -288,7 +288,6 @@ chrome.storage.session.onChanged.addListener((changes) => {
 const POLICY_CACHE_DAYS = 14;
 let policy = null; // { url, sameOrigin } for the tab being shown
 let thisPage = null; // the page itself, for "Explain this page"
-let explaining = ''; // address being explained right now, '' when idle
 let shownPolicyPage = ''; // the page the policy section was last worked out for
 
 const inPage = async (tab, func, args = []) => {
@@ -347,6 +346,7 @@ async function findPolicy(tab) {
   $('explain-page').hidden = true;
   $('policy-result').hidden = true;
   $('policy-working').hidden = true;
+  $('policy-url').textContent = '';
   $('policy-link').hidden = true;
   $('explain').hidden = true;
 
@@ -361,6 +361,7 @@ async function findPolicy(tab) {
 
   thisPage = { url: page.url, sameOrigin: true };
   const ai = await showAiStatus();
+  if (jobFor(policy?.url) || jobFor(thisPage.url)) return renderJobs(); // already asked for: show how it stands
   // Any page can be explained (terms, a licence, a contract), not only a linked policy.
   $('explain-page').hidden = !usable(ai.summarizer) || policy?.url === page.url;
   if (!policy) {
@@ -404,65 +405,99 @@ async function showAiStatus() {
   return ai;
 }
 
-async function explainPolicy(target = policy) {
-  if (!target) return;
-  if (explaining) {
-    // A click while it is already working: say so instead of doing nothing.
-    $('policy-working').hidden = false;
-    return;
-  }
-  explaining = target.url;
+// ---- The queue ----
+// Explaining is slow and the on-device model handles one text at a time, so
+// requests line up. You can ask for several pages; each is read in turn, its
+// result is kept, and it is shown whenever the panel is looking at that page.
 
-  // Everything up to here runs in the same instant as the click. Show the
-  // spinner and start the models now: Chrome only lets a model download
-  // begin while the click still counts as "just happened".
-  const started = Date.now();
-  $('policy-working').hidden = false;
-  $('policy-progress').textContent = 'Starting the on-device AI';
-  $('policy-elapsed').textContent = '0:00';
-  const clock = setInterval(() => {
-    const seconds = Math.floor((Date.now() - started) / 1000);
-    $('policy-elapsed').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
-  }, 1000);
-  let models = null;
-  let startError = null;
-  try {
-    models = startModels((fraction) => {
-      $('policy-working').hidden = false;
-      $('policy-progress').textContent = `Downloading the on-device model: ${Math.round(fraction * 100)}%`;
-    });
-  } catch (error) {
-    startError = error;
+const jobs = []; // { url, state: 'waiting' | 'working' | 'done' | 'failed', progress, started, sections, lang, result, error }
+let models = null; // the on-device models, started once and shared by every job
+let queueRunning = false;
+let batchStarted = 0; // when the queue last went from idle to busy
+
+const jobFor = (url) => jobs.find((job) => job.url === url);
+const activeJob = (url) => {
+  const job = jobFor(url);
+  return job && (job.state === 'waiting' || job.state === 'working') ? job : null;
+};
+/** The text the policy section is about right now: the linked policy if it has a job, else this page, else the policy. */
+const shownTarget = () => [policy, thisPage].find((t) => t && jobFor(t.url)) ?? policy ?? thisPage;
+
+const failureText = (error) =>
+  error.message === 'unreadable'
+    ? 'We could not read the text of that page. Open it yourself and click the Agreewise icon there.'
+    : error.name === 'TimeoutError'
+      ? `The on-device AI did not answer while ${error.step}. It may still be downloading its model in the background (this can take a long time on the first use), or this computer may not have enough memory. You can try again in a few minutes.`
+      : `The on-device AI could not finish (${error.name || 'error'}${error.message ? `: ${error.message}` : ''}). You can try again.`;
+
+const clockText = (since) => {
+  const seconds = Math.floor((Date.now() - since) / 1000);
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+};
+setInterval(() => {
+  const job = activeJob(shownTarget()?.url);
+  if (job) $('policy-elapsed').textContent = clockText(job.started);
+}, 1000);
+
+/** Draw the policy section from the job (if any) for the page being shown, and the list of everything queued. */
+function renderJobs() {
+  const target = shownTarget();
+  const job = target && jobFor(target.url);
+
+  if (job) {
+    $('policy-link').hidden = false;
+    $('policy-url').textContent = job.url;
+    $('policy-url').href = job.url;
+    const busy = job.state === 'waiting' || job.state === 'working';
+    $('policy-working').hidden = !busy;
+    $('explain').hidden = busy || job.state === 'done' || target !== policy;
+    $('explain-page').hidden = busy || job.state === 'done' || target === policy;
+    if (busy) {
+      const ahead = jobs.filter((j) => j.state === 'waiting' || j.state === 'working').indexOf(job);
+      $('policy-progress').textContent = job.state === 'working' ? job.progress : ahead === 1 ? 'Waiting in line: 1 text ahead of this one' : `Waiting in line: ${ahead} texts ahead of this one`;
+      $('policy-elapsed').textContent = clockText(job.started);
+      $('policy-status').textContent = 'Being read and explained on your device. You can carry on browsing; the result is kept for this page.';
+    } else if (job.state === 'failed') {
+      $('policy-status').textContent = failureText(job.error);
+    } else {
+      $('policy-status').textContent = job.result.language === 'en' ? 'Read and explained on your device.' : 'Read and explained on your device. The text was translated first, so quotes are translations.';
+    }
+    if (job.result) showPolicyResult(job.result);
+    else $('policy-result').hidden = true;
   }
 
-  const tab = await currentTab();
-  $('explain-page').hidden = true;
-  $('policy-link').hidden = false;
-  $('policy-url').textContent = target.url;
-  $('policy-url').href = target.url;
+  // The line-up: shown while anything is waiting or being read, with what finished in this run.
+  const busyNow = jobs.some((j) => j.state === 'waiting' || j.state === 'working');
+  const listed = jobs.filter((j) => j.state === 'waiting' || j.state === 'working' || j.finishedAt >= batchStarted);
+  $('policy-queue').hidden = !busyNow || listed.length < 2;
+  $('policy-queue-list').replaceChildren(
+    ...listed.map((j) => {
+      const li = el('li');
+      const where = new URL(j.url);
+      li.append(el('span', 'queue-url', where.hostname + where.pathname), mark(el('span', `queue-state ${j.state}`, { waiting: 'waiting', working: 'working now', done: 'done', failed: 'could not finish' }[j.state])));
+      return li;
+    }),
+  );
+  localise($('policy'));
+}
+
+/** Read one queued text with the on-device models. */
+async function runJob(job) {
+  job.state = 'working';
   const progress = (text) => {
-    $('policy-working').hidden = false;
-    $('policy-progress').textContent = text;
-    localise($('policy'));
+    job.progress = text;
+    renderJobs();
   };
   const onDownload = (fraction) => progress(`Downloading the on-device model: ${Math.round(fraction * 100)}%`);
-  $('explain').hidden = true;
-
   try {
-    if (startError) throw startError;
-    if (!tab) throw new Error('unreadable');
-    progress('Fetching the text');
-    const page = await inPage(tab, extractPolicy, [target.url]);
-    if (!page || page.error || !page.blocks?.length) throw new Error('unreadable');
-    let sections = splitSections(page.blocks);
-    if (!sections.length) throw new Error('unreadable');
-
+    let sections = job.sections;
     // The on-device model works best in English, so other languages are translated first.
-    const language = await detectLanguage(sections.map((s) => s.text).join('\n'), page.lang);
+    progress('Checking the language');
+    const language = await detectLanguage(sections.map((s) => s.text).join('\n'), job.lang);
     if (language !== 'en') {
       const translated = [];
       for (const [i, section] of sections.entries()) {
-        progress(`Translating the policy, section ${i + 1} of ${sections.length}`);
+        progress(`Translating the text, section ${i + 1} of ${sections.length}`);
         translated.push({ title: await translate(section.title, language, 'en', onDownload), text: await translate(section.text, language, 'en', onDownload) });
       }
       sections = translated;
@@ -472,49 +507,85 @@ async function explainPolicy(target = policy) {
     progress('Waiting for the summary model');
     const points = await summarise(text, { onProgress: progress, onDownload, models });
     // Show the summary straight away; the detailed answers take longer and are added as they arrive.
-    const result = { at: Date.now(), url: target.url, language, points, findings: {}, sections };
-    const stillHere = () => explaining === target.url;
-    if (stillHere()) showPolicyResult(result);
-    localise($('policy'));
+    job.result = { at: Date.now(), url: job.url, language, points, findings: {}, sections };
+    renderJobs();
 
-    if (usable((await aiStatus()).prompt)) {
+    if (models.session) {
       try {
-        result.findings = await answerQuestions(text, {
+        job.result.findings = await answerQuestions(text, {
           onProgress: progress,
           onDownload,
           models,
           onFindings: (soFar) => {
-            result.findings = soFar;
-            if (stillHere()) showPolicyResult(result);
+            job.result.findings = soFar;
+            renderJobs();
           },
         });
       } catch {
         // The summary above still stands.
       }
     }
-
-    // Cached without the full text, which can be large.
-    await chrome.storage.local.set({ [`policy:${target.url}`]: result }).catch(() => {});
-    $('policy-working').hidden = true;
-    $('policy-status').textContent = language === 'en' ? 'Read and explained on your device.' : 'Read and explained on your device. The text was translated first, so quotes are translations.';
-    showPolicyResult(result);
+    await chrome.storage.local.set({ [`policy:${job.url}`]: job.result }).catch(() => {});
+    job.state = 'done';
   } catch (error) {
-    $('policy-working').hidden = true;
-    $('explain').hidden = target !== policy;
-    $('explain-page').hidden = target === policy;
-    $('policy-status').textContent =
-      error.message === 'unreadable'
-        ? 'We could not read the text of that page. Open it yourself and click the Agreewise icon there.'
-        : error.name === 'TimeoutError'
-          ? `The on-device AI did not answer while ${error.step}. It may still be downloading its model in the background (this can take a long time on the first use), or this computer may not have enough memory. You can try again in a few minutes.`
-          : `The on-device AI could not finish (${error.name || 'error'}${error.message ? `: ${error.message}` : ''}). You can try again.`;
+    job.state = 'failed';
+    job.error = error;
+    if (error.name === 'TimeoutError' || error.name === 'NotAllowedError') models = null; // start them afresh on the next click
+  }
+  job.sections = null; // the full text is no longer needed
+  job.finishedAt = Date.now();
+  renderJobs();
+}
+
+async function runQueue() {
+  if (queueRunning) return;
+  queueRunning = true;
+  batchStarted = Date.now();
+  try {
+    for (let job; (job = jobs.find((j) => j.state === 'waiting' && j.sections)); ) await runJob(job);
   } finally {
-    explaining = '';
-    clearInterval(clock);
-    $('policy-working').hidden = true;
+    queueRunning = false;
     showAiStatus();
   }
-  localise($('policy'));
+}
+
+/** A click on an "explain" button: add that text to the queue. */
+async function explainPolicy(target = policy) {
+  if (!target) return;
+  if (activeJob(target.url)) return renderJobs(); // already in the queue: just show where it stands
+
+  // Everything up to the first "await" runs in the same instant as the click.
+  // Chrome only lets a model download begin while the click still counts as
+  // "just happened", so the models are started here.
+  let startError = null;
+  try {
+    models ??= startModels(() => {});
+  } catch (error) {
+    startError = error;
+  }
+  const old = jobs.indexOf(jobFor(target.url));
+  if (old >= 0) jobs.splice(old, 1); // asking again after a failure or an earlier result
+  const job = { url: target.url, state: 'waiting', progress: 'Fetching the text', started: Date.now(), sections: null };
+  jobs.push(job);
+  renderJobs();
+
+  // Read the page's text now, while the panel still has access to this tab.
+  try {
+    if (startError) throw startError;
+    const tab = await currentTab();
+    if (!tab) throw new Error('unreadable');
+    const page = await inPage(tab, extractPolicy, [target.url]);
+    if (!page || page.error || !page.blocks?.length) throw new Error('unreadable');
+    const sections = splitSections(page.blocks);
+    if (!sections.length) throw new Error('unreadable');
+    job.sections = sections;
+    job.lang = page.lang;
+  } catch (error) {
+    job.state = 'failed';
+    job.error = error;
+  }
+  renderJobs();
+  runQueue();
 }
 
 $('explain').addEventListener('click', () => explainPolicy(policy));
@@ -573,7 +644,8 @@ async function analyse() {
   await Promise.all([renderBanner(), renderTcf(tab)]);
   // Look for the policy again, unless this page's explanation is on screen or being written.
   const pageKeyOf = (url) => url.split('#')[0];
-  const keep = Boolean(explaining) || (shownPolicyPage === pageKeyOf(raw.url) && !$('policy-result').hidden);
+  // Leave the section alone while it shows this same page's result or progress.
+  const keep = shownPolicyPage === pageKeyOf(raw.url) && (!$('policy-result').hidden || !$('policy-working').hidden);
   if (!keep) {
     await findPolicy(tab);
     shownPolicyPage = pageKeyOf(raw.url);

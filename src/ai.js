@@ -149,7 +149,7 @@ export async function summarise(text, { onProgress, onDownload, models } = {}) {
     if (!points.length) points = current.split('\n').map((line) => line.trim()).filter(Boolean).slice(0, 8);
     return points;
   } finally {
-    pointsMaker.destroy?.();
+    if (!models?.points) pointsMaker.destroy?.(); // shared models are kept for the next text in the queue
   }
 }
 
@@ -216,7 +216,7 @@ export async function answerQuestions(text, { onProgress, onDownload, onFindings
       }
     }
   } finally {
-    session.destroy?.();
+    if (!models?.session) session.destroy?.();
   }
   return checkFindings(findings, text);
 }
