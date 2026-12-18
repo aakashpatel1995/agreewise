@@ -2,6 +2,13 @@
 
 What changed in each version. Newest first.
 
+## 0.2.2 (2026-12-18)
+
+- Clicking "Explain this policy" now shows a spinner, the current step and a timer straight away.
+- The on-device model is started the instant you click, which Chrome requires before it will download it.
+- If the model does not answer, the panel says which step it stopped at instead of waiting for ever.
+- A status line shows what the on-device AI can do on this computer.
+
 ## 0.2.1 (2026-12-18)
 
 - The policy explainer now shows its summary as soon as it is ready and adds the detailed answers as they arrive, instead of sometimes showing nothing at the end.

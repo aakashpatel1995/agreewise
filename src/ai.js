@@ -43,6 +43,49 @@ export const usable = (state) => state === 'available' || state === 'downloadabl
 // Passed to create(): reports model download progress (0 to 1).
 const monitor = (onDownload) => (m) => m.addEventListener('downloadprogress', (e) => onDownload?.(e.loaded));
 
+/** Reject with a named error if `promise` takes longer than `ms`. `stillBusy()` true postpones it (a download in progress). */
+export function withTimeout(promise, ms, step, stillBusy = () => false) {
+  return new Promise((resolve, reject) => {
+    const tick = () => {
+      if (stillBusy()) return void (timer = setTimeout(tick, ms));
+      const error = new Error(`Timed out: ${step}`);
+      error.name = 'TimeoutError';
+      error.step = step;
+      reject(error);
+    };
+    let timer = setTimeout(tick, ms);
+    promise.then(resolve, reject).finally(() => clearTimeout(timer));
+  });
+}
+
+const SUMMARY_BASE = { format: 'plain-text', expectedInputLanguages: ['en'], outputLanguage: 'en', sharedContext: 'This is a website privacy policy or legal text. Explain it for an ordinary reader.' };
+
+/**
+ * Start the models. Call this directly inside the click handler, before any
+ * waiting: Chrome only allows a model download to begin while it still
+ * counts the click as "just happened".
+ * @returns { points, session } promises to pass to summarise() and answerQuestions()
+ */
+export function startModels(onDownload) {
+  let lastProgress = 0;
+  const watch = (fraction) => {
+    lastProgress = Date.now();
+    onDownload?.(fraction);
+  };
+  const downloading = () => Date.now() - lastProgress < 30_000;
+  const guard = (promise, step) => {
+    const guarded = withTimeout(promise, 90_000, step, downloading);
+    guarded.catch(() => {}); // reported where it is awaited
+    return guarded;
+  };
+  return {
+    points: guard(api('Summarizer').create({ ...SUMMARY_BASE, type: 'key-points', length: 'medium', monitor: monitor(watch) }), 'starting the summary model'),
+    session: api('LanguageModel')
+      ? guard(api('LanguageModel').create({ ...TEXT_EN, initialPrompts: [{ role: 'system', content: SYSTEM_PROMPT }], monitor: monitor(watch) }), 'starting the question model')
+      : null,
+  };
+}
+
 /** Best guess at the language of some text, e.g. "en". Falls back to `hint`. */
 export async function detectLanguage(text, hint = '') {
   try {
@@ -76,9 +119,9 @@ export async function translate(text, from, to, onDownload) {
  * Summarise English text into a list of key points. Long text is summarised
  * piece by piece, then the pieces' summaries are summarised ("summary of summaries").
  */
-export async function summarise(text, { onProgress, onDownload } = {}) {
-  const base = { format: 'plain-text', expectedInputLanguages: ['en'], outputLanguage: 'en', sharedContext: 'This is a website privacy policy. Explain it for an ordinary reader.' };
-  const pointsMaker = await api('Summarizer').create({ ...base, type: 'key-points', length: 'medium', monitor: monitor(onDownload) });
+export async function summarise(text, { onProgress, onDownload, models } = {}) {
+  const base = SUMMARY_BASE;
+  const pointsMaker = await (models?.points ?? api('Summarizer').create({ ...base, type: 'key-points', length: 'medium', monitor: monitor(onDownload) }));
   try {
     let current = text;
     let partsMaker;
@@ -88,7 +131,7 @@ export async function summarise(text, { onProgress, onDownload } = {}) {
       const parts = [];
       for (const [i, chunk] of chunks.entries()) {
         onProgress?.(`Reading part ${i + 1} of ${chunks.length}`);
-        parts.push(await partsMaker.summarize(chunk));
+        parts.push(await withTimeout(partsMaker.summarize(chunk), 180_000, `reading part ${i + 1}`));
       }
       const joined = parts.join('\n');
       if (joined.length >= current.length) break; // not getting shorter; stop rather than loop
@@ -98,7 +141,7 @@ export async function summarise(text, { onProgress, onDownload } = {}) {
     onProgress?.('Writing the summary');
     let points = [];
     try {
-      points = parseKeyPoints(await pointsMaker.summarize(current.slice(0, CHUNK * 2)));
+      points = parseKeyPoints(await withTimeout(pointsMaker.summarize(current.slice(0, CHUNK * 2)), 180_000, 'writing the summary'));
     } catch {
       // Too long for one pass on this device: fall through to the shorter text below.
     }
@@ -154,8 +197,8 @@ Only report what the excerpt actually says. If it says nothing relevant, return 
  * Answers whose quote is not really in the policy are thrown away.
  * @returns { [topic]: [{ answer, quote }] }
  */
-export async function answerQuestions(text, { onProgress, onDownload, onFindings } = {}) {
-  const session = await api('LanguageModel').create({ ...TEXT_EN, initialPrompts: [{ role: 'system', content: SYSTEM_PROMPT }], monitor: monitor(onDownload) });
+export async function answerQuestions(text, { onProgress, onDownload, onFindings, models } = {}) {
+  const session = await (models?.session ?? api('LanguageModel').create({ ...TEXT_EN, initialPrompts: [{ role: 'system', content: SYSTEM_PROMPT }], monitor: monitor(onDownload) }));
   const findings = [];
   try {
     const chunks = chunkText(text, CHUNK).slice(0, MAX_QUESTION_CHUNKS);
@@ -163,7 +206,7 @@ export async function answerQuestions(text, { onProgress, onDownload, onFindings
       onProgress?.(`Checking the details, part ${i + 1} of ${chunks.length}`);
       const turn = await session.clone(); // each excerpt starts fresh, so the context never fills up
       try {
-        const reply = await turn.prompt(`Excerpt:\n${chunk}`, { responseConstraint: FINDINGS_SCHEMA });
+        const reply = await withTimeout(turn.prompt(`Excerpt:\n${chunk}`, { responseConstraint: FINDINGS_SCHEMA }), 120_000, 'checking the details');
         findings.push(...(JSON.parse(reply).findings ?? []));
         onFindings?.(checkFindings(findings, text));
       } catch {

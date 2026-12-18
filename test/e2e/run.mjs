@@ -141,15 +141,21 @@ try {
   await panel.click('#recheck'); // a fresh look at the page, now with "AI" present
   await panel.waitForSelector('#explain:not([hidden])', { timeout: 10000 }).catch(() => {});
   check('offers to explain when on-device AI is present', !(await panel.$eval('#explain', (e) => e.hidden)), await policyText());
+  check('says what the on-device AI can do', (await panel.$eval('#ai-status', (e) => e.textContent)).startsWith('On-device AI: summaries ready'));
+  // Slow the stand-in model down a little so the working state can be seen.
+  await panel.evaluate(() => { const make = Summarizer.create; Summarizer.create = async (o) => { await new Promise((r) => setTimeout(r, 700)); return make(o); }; });
   await panel.click('#explain');
+  check('a spinner and the current step appear the moment it is clicked', await panel.evaluate(() => !document.getElementById('policy-working').hidden && document.getElementById('policy-progress').textContent.length > 0 && getComputedStyle(document.querySelector('.spinner')).animationName === 'spin'));
   await panel.waitForSelector('#policy-result:not([hidden])', { timeout: 15000 }).catch(() => {});
+  await panel.waitForSelector('#policy-working[hidden]', { timeout: 15000 }).catch(() => {});
+  check('the spinner goes away when it is done', await panel.$eval('#policy-working', (e) => e.hidden));
   let p = await policyText();
   check('shows the summary points', p.includes('They share your email with advertisers.'), p);
   check('shows a finding with the policy’s own words', p.includes('How long they keep it') && p.includes('“We keep your order history for seven years.”'), p);
   check('drops a claim whose quote is not in the policy', !p.includes('sell your data to anyone'), p);
   check('lists the policy sections', ['What we collect', 'Sharing', 'Retention'].every((x) => p.includes(x)), p);
   await panel.$$eval('#policy-sections summary', (els) => els[1].click());
-  await sleep(500);
+  await panel.waitForFunction(() => document.getElementById('policy').innerText.includes('In brief:'), { timeout: 8000 }).catch(() => {});
   check('explains one section on demand', (await policyText()).includes('In brief: We share your email address'), await policyText());
 
   // ---- Language ----

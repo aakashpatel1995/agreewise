@@ -15,7 +15,7 @@ import { CONSENT_COOKIES, readConsentRecord, summariseConsentRecord } from '../l
 import { describeTcf, summariseTcf } from '../lib/tcf.js';
 import { extractPolicy, listLinks } from '../inject/policy.js';
 import { findPolicyLinks, looksLikePolicy, splitSections, TOPICS } from '../lib/policy.js';
-import { aiStatus, answerQuestions, detectLanguage, explainSection, summarise, translate, usable } from '../ai.js';
+import { aiStatus, answerQuestions, detectLanguage, explainSection, startModels, summarise, translate, usable } from '../ai.js';
 import { currentLanguage, defaultLanguage, LANGUAGES, localise, setLanguage } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -346,7 +346,7 @@ async function findPolicy(tab) {
   thisPage = null;
   $('explain-page').hidden = true;
   $('policy-result').hidden = true;
-  $('policy-progress').hidden = true;
+  $('policy-working').hidden = true;
   $('policy-link').hidden = true;
   $('explain').hidden = true;
 
@@ -360,7 +360,7 @@ async function findPolicy(tab) {
   else [policy = null] = findPolicyLinks(page.links, page.url);
 
   thisPage = { url: page.url, sameOrigin: true };
-  const ai = await aiStatus();
+  const ai = await showAiStatus();
   // Any page can be explained (terms, a licence, a contract), not only a linked policy.
   $('explain-page').hidden = !usable(ai.summarizer) || policy?.url === page.url;
   if (!policy) {
@@ -396,16 +396,52 @@ async function findPolicy(tab) {
   $('explain').hidden = false;
 }
 
+/** One line saying what Chrome's on-device AI can do here. Not translated: it is for troubleshooting. */
+async function showAiStatus() {
+  const ai = await aiStatus();
+  const word = { available: 'ready', downloadable: 'needs a one-time download', downloading: 'downloading', unavailable: 'not supported on this device', missing: 'not in this browser' };
+  $('ai-status').textContent = `On-device AI: summaries ${word[ai.summarizer]}; detailed answers ${word[ai.prompt]}; translation ${word[ai.translator]}.`;
+  return ai;
+}
+
 async function explainPolicy(target = policy) {
-  const tab = await currentTab();
-  if (!tab || !target || explaining) return;
+  if (!target) return;
+  if (explaining) {
+    // A click while it is already working: say so instead of doing nothing.
+    $('policy-working').hidden = false;
+    return;
+  }
   explaining = target.url;
+
+  // Everything up to here runs in the same instant as the click. Show the
+  // spinner and start the models now: Chrome only lets a model download
+  // begin while the click still counts as "just happened".
+  const started = Date.now();
+  $('policy-working').hidden = false;
+  $('policy-progress').textContent = 'Starting the on-device AI';
+  $('policy-elapsed').textContent = '0:00';
+  const clock = setInterval(() => {
+    const seconds = Math.floor((Date.now() - started) / 1000);
+    $('policy-elapsed').textContent = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
+  }, 1000);
+  let models = null;
+  let startError = null;
+  try {
+    models = startModels((fraction) => {
+      $('policy-working').hidden = false;
+      $('policy-progress').textContent = `Downloading the on-device model: ${Math.round(fraction * 100)}%`;
+    });
+  } catch (error) {
+    startError = error;
+  }
+
+  const tab = await currentTab();
   $('explain-page').hidden = true;
   $('policy-link').hidden = false;
   $('policy-url').textContent = target.url;
   $('policy-url').href = target.url;
   const progress = (text) => {
-    $('policy-progress').hidden = false;
+    $('policy-working').hidden = false;
     $('policy-progress').textContent = text;
     localise($('policy'));
   };
@@ -413,7 +449,9 @@ async function explainPolicy(target = policy) {
   $('explain').hidden = true;
 
   try {
-    progress('Fetching the policy');
+    if (startError) throw startError;
+    if (!tab) throw new Error('unreadable');
+    progress('Fetching the text');
     const page = await inPage(tab, extractPolicy, [target.url]);
     if (!page || page.error || !page.blocks?.length) throw new Error('unreadable');
     let sections = splitSections(page.blocks);
@@ -431,7 +469,8 @@ async function explainPolicy(target = policy) {
     }
     const text = sections.map((s) => `${s.title}\n${s.text}`).join('\n');
 
-    const points = await summarise(text, { onProgress: progress, onDownload });
+    progress('Waiting for the summary model');
+    const points = await summarise(text, { onProgress: progress, onDownload, models });
     // Show the summary straight away; the detailed answers take longer and are added as they arrive.
     const result = { at: Date.now(), url: target.url, language, points, findings: {}, sections };
     const stillHere = () => explaining === target.url;
@@ -443,6 +482,7 @@ async function explainPolicy(target = policy) {
         result.findings = await answerQuestions(text, {
           onProgress: progress,
           onDownload,
+          models,
           onFindings: (soFar) => {
             result.findings = soFar;
             if (stillHere()) showPolicyResult(result);
@@ -455,19 +495,24 @@ async function explainPolicy(target = policy) {
 
     // Cached without the full text, which can be large.
     await chrome.storage.local.set({ [`policy:${target.url}`]: result }).catch(() => {});
-    $('policy-progress').hidden = true;
+    $('policy-working').hidden = true;
     $('policy-status').textContent = language === 'en' ? 'Read and explained on your device.' : 'Read and explained on your device. The text was translated first, so quotes are translations.';
     showPolicyResult(result);
   } catch (error) {
-    $('policy-progress').hidden = true;
+    $('policy-working').hidden = true;
     $('explain').hidden = target !== policy;
     $('explain-page').hidden = target === policy;
     $('policy-status').textContent =
       error.message === 'unreadable'
         ? 'We could not read the text of that page. Open it yourself and click the Agreewise icon there.'
-        : `The on-device AI could not finish (${error.name || 'error'}). This can happen while its model is still downloading, or on computers without enough memory. You can try again.`;
+        : error.name === 'TimeoutError'
+          ? `The on-device AI did not answer while ${error.step}. It may still be downloading its model in the background (this can take a long time on the first use), or this computer may not have enough memory. You can try again in a few minutes.`
+          : `The on-device AI could not finish (${error.name || 'error'}${error.message ? `: ${error.message}` : ''}). You can try again.`;
   } finally {
     explaining = '';
+    clearInterval(clock);
+    $('policy-working').hidden = true;
+    showAiStatus();
   }
   localise($('policy'));
 }
