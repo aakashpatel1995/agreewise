@@ -8,6 +8,7 @@ What changed in each version. Newest first.
 - The on-device model is started the instant you click, which Chrome requires before it will download it.
 - If the model does not answer, the panel says which step it stopped at instead of waiting for ever.
 - A status line shows what the on-device AI can do on this computer.
+- Pages left open while the extension is reloaded or updated no longer log an "Extension context invalidated" error.
 
 ## 0.2.1 (2026-12-18)
 

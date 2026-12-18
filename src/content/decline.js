@@ -10,12 +10,29 @@ import AutoConsent from '@duckduckgo/autoconsent';
 if (!globalThis.__agreewiseDecline) {
   globalThis.__agreewiseDecline = true;
 
+  // After the extension is reloaded or updated, pages that are already open
+  // still hold this old script, cut off from the extension. Sending from it
+  // then throws "Extension context invalidated", so check first and stay quiet.
+  const connected = () => Boolean(chrome.runtime?.id);
+  const send = (message) => {
+    if (!connected()) return Promise.resolve();
+    try {
+      return chrome.runtime.sendMessage(message).catch(() => {});
+    } catch {
+      return Promise.resolve();
+    }
+  };
+
   // With no config passed, autoconsent asks the service worker for its
   // settings and rules ("init"), then reports what it finds.
-  const consent = new AutoConsent((message) => chrome.runtime.sendMessage(message).catch(() => {}));
+  const consent = new AutoConsent(send);
 
   const FOR_AUTOCONSENT = new Set(['initResp', 'evalResp', 'optOut', 'selfTest']);
   chrome.runtime.onMessage.addListener((message) => {
-    if (FOR_AUTOCONSENT.has(message?.type)) consent.receiveMessageCallback(message);
+    if (!FOR_AUTOCONSENT.has(message?.type)) return;
+    try {
+      // May return a promise; a failure inside a banner rule must not surface as a page error.
+      Promise.resolve(consent.receiveMessageCallback(message)).catch(() => {});
+    } catch {}
   });
 }
