@@ -2,14 +2,18 @@
 
 What changed in each version. Newest first.
 
-## 0.2.2 (2026-12-18)
+## 0.2.3 (2026-12-18)
 
 - New: a queue. Ask for several pages to be explained and each is read in turn; the result is kept for its page.
+- Pages left open while the extension is reloaded or updated no longer log an "Extension context invalidated" error.
+- After an update, the banner finder starts again in tabs that were already open, without needing a refresh.
+
+## 0.2.2 (2026-12-18)
+
 - Clicking "Explain this policy" now shows a spinner, the current step and a timer straight away.
 - The on-device model is started the instant you click, which Chrome requires before it will download it.
 - If the model does not answer, the panel says which step it stopped at instead of waiting for ever.
 - A status line shows what the on-device AI can do on this computer.
-- Pages left open while the extension is reloaded or updated no longer log an "Extension context invalidated" error.
 
 ## 0.2.1 (2026-12-18)
 
