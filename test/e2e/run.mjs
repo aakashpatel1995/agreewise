@@ -100,9 +100,13 @@ try {
 
   await panel.click('#decline');
   check('declines and verifies', await waitText('Declined (made by cookieconsent2 legacy). We checked afterwards'), await banner());
-  check('the page really recorded a refusal', await page.evaluate(() => document.cookie.includes('cc_cookie=necessary')));
+  check('the page really recorded a refusal', await page.evaluate(() => decodeURIComponent(document.cookie).includes('"categories":["necessary"]')));
   check('framework answer is shown after declining', await waitText('Your current answer allows 0 of 11 purposes and 0 of 4 companies. 2 more are switched on under "legitimate interest"'), await banner());
   check('purposes show refused / on without asking', /Show basic adverts\s*on without asking/.test(await banner()) && /Build an advertising profile of you\s*refused/.test(await banner()), await banner());
+
+  // ---- An answer already given ----
+  check('says the banner was already answered, and how', await waitText('You have already answered this site’s cookie banner today. You allowed: making the site work. You refused: measuring visitors, advertising and tracking.'), await banner());
+  check('nothing claimed before an answer existed', !t.includes('already answered'));
 
   // ---- The privacy policy ----
   // Chrome's real on-device model is not available in an automated test
@@ -157,6 +161,15 @@ try {
   await panel.select('#language', 'en');
   await sleep(600);
   check('switching back restores English', (await panel.evaluate(() => document.body.innerText)).includes('What this site stores on your device') && !(await panel.evaluate(() => document.body.innerText)).includes('[es]'));
+
+  // ---- Taking the answer back ----
+  await page.bringToFront();
+  await panel.click('#ask-again');
+  await sleep(2500);
+  check('forgetting the answer brings the banner back', await page.evaluate(() => !document.cookie.includes('cc_cookie=') && document.documentElement.classList.contains('show--consent')));
+  await panel.click('#recheck');
+  check('panel sees the banner again after the reload', await waitText('A cookie banner is showing'), await banner());
+  check('and no longer says it was answered', await panel.$eval('#answered-box', (e) => e.hidden));
 
   // A tab the icon was never clicked on is not readable.
   const other = await browser.newPage();

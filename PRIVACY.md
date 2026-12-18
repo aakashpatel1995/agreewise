@@ -6,7 +6,7 @@ Agreewise does not collect, transmit or sell any data. It has no server, no acco
 
 Only when you click its toolbar icon, and only on that tab, Agreewise reads:
 
-- the names, owners and expiry dates of cookies and browser-storage entries the site has set (never their values),
+- the names, owners and expiry dates of cookies and browser-storage entries the site has set (not their values, with one exception: the cookie in which a consent banner records the answer you gave, so that answer can be shown to you),
 - the answer of the site's consent banner, if it uses the standard consent framework,
 - the site's privacy policy page, when you press "Explain this policy".
 

@@ -7,6 +7,7 @@ Click the toolbar icon on any site and a side panel shows:
 1. **What the site stores on your device**: every cookie and storage entry, grouped by purpose (advertising, measuring, making the site work), with a plain description, who it belongs to and how long it is kept. It also shows what was added after you answered the banner.
 2. **Remove**: one click removes tracking items; a second button removes everything the site stored.
 3. **What the banner is asking**: on sites using the standard consent framework (IAB TCF), each purpose in plain words, and after you answer, which are allowed, refused, or switched on "without asking".
+   If you already answered on an earlier visit, it says when and what you allowed or refused (OneTrust, Cookiebot, CookieYes, cookieconsent), and can forget the answer so the site asks again.
 4. **Decline**: one click presses the banner's own reject path, using DuckDuckGo's open-source autoconsent rules, then checks the site recorded it.
 5. **What the privacy policy says**: Chrome's built-in on-device AI summarises the policy and answers fixed questions (what is collected, who gets it, how long it is kept, your rights). Every answer must quote the policy; answers whose quote is not really in the policy are thrown away.
 6. **Your language**: the panel is translated on the device into any of the 39 languages Chrome's Translator supports.
