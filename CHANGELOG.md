@@ -2,6 +2,11 @@
 
 What changed in each version. Newest first.
 
+## 0.3.0 (2026-12-18)
+
+- New: an at-a-glance overview of a policy. Four yes/no tiles (advertising, sharing, selling, deletion), a "Kept for" banner and chips for the kinds of data the policy mentions.
+- The long quotes and section list are now folded under "Show the details".
+
 ## 0.2.3 (2026-12-18)
 
 - New: a queue. Ask for several pages to be explained and each is read in turn; the result is kept for its page.

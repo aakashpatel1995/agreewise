@@ -15,7 +15,8 @@ import { CONSENT_COOKIES, readConsentRecord, summariseConsentRecord } from '../l
 import { describeTcf, summariseTcf } from '../lib/tcf.js';
 import { extractPolicy, listLinks } from '../inject/policy.js';
 import { findPolicyLinks, looksLikePolicy, splitSections, TOPICS } from '../lib/policy.js';
-import { aiStatus, answerQuestions, detectLanguage, explainSection, startModels, summarise, translate, usable } from '../ai.js';
+import { aiStatus, answerQuestions, detectLanguage, explainSection, glance, startModels, summarise, translate, usable } from '../ai.js';
+import { dataTypesMentioned, tiles } from '../lib/glance.js';
 import { currentLanguage, defaultLanguage, LANGUAGES, localise, setLanguage } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -297,7 +298,23 @@ const inPage = async (tab, func, args = []) => {
 
 function showPolicyResult(result) {
   $('policy-result').hidden = false;
-  $('policy-points').replaceChildren(...result.points.map((point) => mark(el('li', '', point))));
+
+  // At a glance. Tiles show "…" until the model has answered them.
+  $('policy-tiles').replaceChildren(
+    ...tiles(result.glance).map((tile) => {
+      const box = el('div', `tile ${result.glance ? tile.tone : 'pending'}`);
+      box.append(result.glance ? mark(el('span', 'answer', tile.answer)) : el('span', 'answer', '…'), mark(el('span', 'question', tile.label)));
+      return box;
+    }),
+  );
+  $('policy-tiles').hidden = result.glance === null; // null = this device cannot answer them
+  $('policy-kept').hidden = !result.glance?.retention;
+  $('policy-kept').textContent = result.glance?.retention ? `Kept for: ${result.glance.retention}` : '';
+  const mentions = result.mentions ?? [];
+  $('policy-collects').hidden = !mentions.length;
+  $('policy-chips').replaceChildren(...mentions.map((label) => mark(el('span', 'chip', label))));
+
+  $('policy-points').replaceChildren(...(result.points ?? []).map((point) => mark(el('li', '', point))));
 
   const findings = [];
   for (const [topic, label] of Object.entries(TOPICS)) {
@@ -504,10 +521,24 @@ async function runJob(job) {
     }
     const text = sections.map((s) => `${s.title}\n${s.text}`).join('\n');
 
+    // The kinds of data named in the text need no AI, so they are shown at once.
+    job.result = { at: Date.now(), url: job.url, language, mentions: dataTypesMentioned(text), points: [], findings: {}, sections };
     progress('Waiting for the summary model');
-    const points = await summarise(text, { onProgress: progress, onDownload, models });
-    // Show the summary straight away; the detailed answers take longer and are added as they arrive.
-    job.result = { at: Date.now(), url: job.url, language, points, findings: {}, sections };
+    const { points, digest } = await summarise(text, { onProgress: progress, onDownload, models });
+    job.result.points = points;
+    renderJobs();
+
+    // The yes/no tiles: one quick question round over the summary.
+    if (models.session) {
+      progress('Filling in the overview');
+      try {
+        job.result.glance = await glance(`${points.join('\n')}\n${digest}`.slice(0, 5000), { models });
+      } catch {
+        job.result.glance = null;
+      }
+    } else {
+      job.result.glance = null;
+    }
     renderJobs();
 
     if (models.session) {
