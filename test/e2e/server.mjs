@@ -38,7 +38,7 @@ const PAGES = {
       const answer = (accepted) => {
         document.documentElement.classList.remove('show--consent');
         document.getElementById('cc_div').style.display = 'none';
-        document.cookie = 'cc_cookie=' + (accepted ? 'all' : 'necessary') + '; max-age=15552000; path=/';
+        document.cookie = 'cc_cookie=' + encodeURIComponent(JSON.stringify({ categories: accepted ? ['necessary', 'analytics', 'marketing'] : ['necessary'], consentTimestamp: new Date().toISOString() })) + '; max-age=15552000; path=/';
         tcf.eventStatus = 'useractioncomplete';
         tcf.consents = accepted ? { 1: true, 2: true, 3: true, 4: true } : { 1: false };
         tcf.li = { 2: true, 7: true };

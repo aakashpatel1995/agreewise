@@ -10,6 +10,7 @@ import { explainItems, groupByCategory, isTracking, itemKey, newSince, removalRe
 import { collectPageStorage, listConsentFrames, removeStored } from '../inject/collect.js';
 import { readTcf } from '../inject/tcf.js';
 import { describeBanner } from '../lib/banner.js';
+import { CONSENT_COOKIES, readConsentRecord, summariseConsentRecord } from '../lib/consent-record.js';
 import { describeTcf, summariseTcf } from '../lib/tcf.js';
 import { extractPolicy, listLinks } from '../inject/policy.js';
 import { findPolicyLinks, looksLikePolicy, splitSections, TOPICS } from '../lib/policy.js';
@@ -42,7 +43,7 @@ function showNoAccess(message) {
 async function readStored(tab) {
   let raw;
   try {
-    [{ result: raw }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: collectPageStorage });
+    [{ result: raw }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: collectPageStorage, args: [CONSENT_COOKIES] });
   } catch {
     return null; // no activeTab grant for this tab, or a page extensions cannot touch
   }
@@ -484,6 +485,11 @@ async function analyse() {
   $('stored-new').hidden = firstLook;
   $('stored-new').textContent = summariseNew(added);
 
+  // An answer given on an earlier visit: say so, and offer to take it back.
+  const record = readConsentRecord(raw.consent ?? {});
+  $('answered-box').hidden = !record;
+  $('answered').textContent = summariseConsentRecord(record);
+
   shownTabId = tab.id;
   await startBannerFinder(tab);
   await Promise.all([renderBanner(), renderTcf(tab)]);
@@ -497,6 +503,16 @@ async function analyse() {
 }
 
 $('recheck').addEventListener('click', analyse);
+$('ask-again').addEventListener('click', async () => {
+  const tab = await currentTab();
+  if (!tab) return;
+  // Deleting the site's record of the answer makes its banner appear again after a reload.
+  const names = CONSENT_COOKIES.map((name) => ({ kind: 'cookie', name }));
+  await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: removeStored, args: [removalRequest(names)] }).catch(() => {});
+  for (const name of CONSENT_COOKIES) await chrome.cookies.remove({ url: tab.url, name }).catch(() => {});
+  lookingAt = '';
+  await chrome.tabs.reload(tab.id);
+});
 $('open-report').addEventListener('click', () => chrome.tabs.create({ url: chrome.runtime.getURL('src/report/report.html') }));
 
 // Look again when the toolbar icon is clicked, the user switches tab, or the page reloads.
