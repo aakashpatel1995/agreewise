@@ -66,6 +66,18 @@ const PAGES = {
     </body></html>`,
 };
 
+PAGES['/docs/LICENSE'] = `<!doctype html><html lang="en"><head><meta charset="utf-8"><title>LICENSE</title></head><body>
+  <main><textarea readonly style="width:90%;height:300px">Everyone is permitted to copy and distribute verbatim copies of this license document.
+
+You may convey verbatim copies of the Program's source code as you receive it, in any medium.
+
+There is no warranty for the program, to the extent permitted by applicable law.</textarea>
+  <div style="white-space:pre-wrap">Everyone is permitted to copy and distribute verbatim copies of this license document.
+
+You may convey verbatim copies of the Program's source code as you receive it, in any medium.
+
+There is no warranty for the program, to the extent permitted by applicable law.</div></main></body></html>`;
+
 export function startServer() {
   const server = http.createServer((req, res) => {
     const path = new URL(req.url, 'http://x').pathname;

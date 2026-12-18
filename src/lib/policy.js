@@ -15,13 +15,17 @@ const COOKIE_WORDS = ['cookie'];
 
 const has = (text, words) => words.some((w) => text.includes(w));
 
-/** Does this page itself look like a privacy policy? */
+// Other legal pages worth explaining when you are looking at one.
+const LEGAL_WORDS = ['terms', 'conditions', 'licence', 'license', 'legal', 'tos', 'eula', 'agb', 'nutzungsbedingungen', 'cgu', 'cookie'];
+
+/** Does this page itself look like a privacy policy, terms or licence? */
 export function looksLikePolicy(url, title = '') {
   let path = '';
   try {
     path = decodeURIComponent(new URL(url).pathname).toLowerCase();
   } catch {}
-  return has(path, PRIVACY_WORDS) || has(title.toLowerCase(), PRIVACY_WORDS);
+  const words = path.split(/[^a-z0-9\u00c0-\uffff]+/);
+  return has(path, PRIVACY_WORDS) || has(title.toLowerCase(), PRIVACY_WORDS) || LEGAL_WORDS.some((w) => words.includes(w));
 }
 
 /**

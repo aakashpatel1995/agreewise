@@ -190,6 +190,21 @@ try {
     await panel.screenshot({ path: path.join(process.env.SHOTS, 'panel.png'), fullPage: true });
   }
 
+  // ---- Explaining the page itself (a licence shown without ordinary paragraphs) ----
+  const licence = await browser.newPage();
+  await licence.goto(origin + '/docs/LICENSE', { waitUntil: 'load' });
+  await licence.bringToFront();
+  await licence.triggerExtensionAction(extension);
+  await panel.waitForFunction((u) => document.getElementById('policy-url').textContent === u, { timeout: 10000 }, origin + '/docs/LICENSE').catch(() => {});
+  check('a licence page is recognised as the text to explain', !(await panel.$eval('#explain', (e) => e.hidden)), await policyText());
+  await panel.click('#explain');
+  await panel.waitForFunction(() => document.getElementById('policy-status').textContent.startsWith('Read and explained'), { timeout: 15000 }).catch(() => {});
+  p = await policyText();
+  check('its text is read even without paragraphs, and the result is shown', p.includes('They collect your email and address.') && !(await panel.$eval('#policy-result', (e) => e.hidden)), p);
+  await licence.close();
+  await page.bringToFront();
+  await sleep(800);
+
   // ---- The tracking report ----
   // Chrome's permission prompt cannot be clicked by a test, so the prompt and
   // the browser-wide cookie list are replaced by stand-ins.

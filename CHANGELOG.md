@@ -2,6 +2,12 @@
 
 What changed in each version. Newest first.
 
+## 0.2.1 (2026-12-18)
+
+- The policy explainer now shows its summary as soon as it is ready and adds the detailed answers as they arrive, instead of sometimes showing nothing at the end.
+- New: "Explain the page I am on" explains any page, such as terms or a licence, including pages not built from ordinary paragraphs.
+- If the on-device AI fails, the panel now says which error it was.
+
 ## 0.2.0 (2026-12-18)
 
 - Explains a banner answer you gave on an earlier visit, and can forget it so the site asks again.

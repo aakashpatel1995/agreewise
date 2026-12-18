@@ -29,6 +29,9 @@ test('looksLikePolicy', () => {
   assert.equal(looksLikePolicy('https://a.com/legal/privacy-policy'), true);
   assert.equal(looksLikePolicy('https://a.com/x', 'Politique de confidentialité'), true);
   assert.equal(looksLikePolicy('https://a.com/products'), false);
+  assert.equal(looksLikePolicy('https://github.com/someone/project/blob/main/LICENSE'), true);
+  assert.equal(looksLikePolicy('https://a.com/terms-of-service'), true);
+  assert.equal(looksLikePolicy('https://a.com/determination'), false); // "terms" inside another word
 });
 
 test('splitSections groups paragraphs under headings and drops empty ones', () => {
