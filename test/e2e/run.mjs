@@ -58,6 +58,8 @@ try {
   console.log('   items seen:', n.join(', '));
 
   check('panel shows the site', t.includes('localhost'), t);
+  check('panel shows the installed version', (await panel.$eval('#version', (e) => e.textContent)) === 'v' + JSON.parse((await import('node:fs')).readFileSync(path.join(extensionPath, 'manifest.json'), 'utf8')).version);
+  check('no update button when there is no update', await panel.$eval('#update', (e) => e.hidden));
   check('lists cookies and storage keys', ['_ga', 'mystery_cookie', 'cart', '_hjSessionUser_123'].every((x) => n.includes(x)), n.join(','));
   // Details are collapsed, so read the full text rather than only what is visible.
   // The fixture asks for 2 years; Chrome caps every cookie at 400 days.
