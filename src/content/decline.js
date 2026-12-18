@@ -7,8 +7,10 @@
 import AutoConsent from '@duckduckgo/autoconsent';
 
 // The panel may inject this more than once into the same page; run only once.
-if (!globalThis.__agreewiseDecline) {
-  globalThis.__agreewiseDecline = true;
+// A copy left over from before an update is cut off from the extension and no
+// longer counts, so a fresh copy may start beside it.
+if (!globalThis.__agreewiseDecline?.()) {
+  globalThis.__agreewiseDecline = () => Boolean(chrome.runtime?.id);
 
   // After the extension is reloaded or updated, pages that are already open
   // still hold this old script, cut off from the extension. Sending from it
