@@ -101,3 +101,9 @@ th {
   color: var(--warn);
   font: 600 11px system-ui, sans-serif;
 }
+
+.version {
+  margin: 10px 0 0;
+  color: var(--muted);
+  font-size: 11px;
+}

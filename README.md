@@ -56,6 +56,17 @@ Other scripts: `npm run build:data` refreshes the cookie database, `npm run icon
 | `data/cookies.json` | Compiled Open Cookie Database |
 | `test/` | Unit tests and the end-to-end test with its fixture site |
 
+## Versions and releases
+
+Agreewise uses three-part version numbers: `major.minor.patch`. Fixes raise the last number, new features the middle one, breaking changes the first. Every change that reaches users gets a new number, and [CHANGELOG.md](CHANGELOG.md) says what changed.
+
+1. `npm run release -- patch "What changed"` (or `minor` / `major`). This updates `manifest.json`, `package.json` and `CHANGELOG.md` together; a test fails if they ever disagree.
+2. Commit on a branch and open a pull request.
+3. After merging, tag it: `git tag v1.2.3 && git push origin v1.2.3`. GitHub then builds the zip and publishes it as a release.
+4. Upload that zip in the Chrome Web Store dashboard. Chrome updates installed copies by itself, usually within a few hours.
+
+The installed version is shown in the extension. When Chrome has a newer version ready, an "Update to v…" button appears next to it.
+
 ## Licence
 
 Copyright (C) 2026 Aakash Patel.

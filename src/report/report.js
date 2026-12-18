@@ -4,11 +4,13 @@
 // The "who is tracking you" page. Opt-in: it needs permission to read cookies
 // for all sites, asks for it only when the button is pressed, and can give it back.
 
+import { showVersion } from '../version.js';
 import { createMatcher } from '../lib/cookie-db.js';
 import { buildReport, compareWithLast, firstSeen, snapshot, summariseComparison, trackerIndex } from '../lib/report.js';
 import { currentLanguage, defaultLanguage, LANGUAGES, localise, setLanguage } from '../panel/i18n.js';
 
 const $ = (id) => document.getElementById(id);
+showVersion($('version'), $('update'));
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
   if (className) node.className = className;

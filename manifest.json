@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Agreewise",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Explains what a site stores, what its cookie banner is asking, and what its privacy policy says. On your device, in your language.",
   "minimum_chrome_version": "138",
   "icons": {
@@ -20,6 +20,14 @@
     "service_worker": "src/background.js",
     "type": "module"
   },
-  "permissions": ["sidePanel", "cookies", "scripting", "storage", "activeTab"],
-  "optional_host_permissions": ["<all_urls>"]
+  "permissions": [
+    "sidePanel",
+    "cookies",
+    "scripting",
+    "storage",
+    "activeTab"
+  ],
+  "optional_host_permissions": [
+    "<all_urls>"
+  ]
 }

@@ -5,6 +5,7 @@
 // each item from the bundled cookie database, and shows what is new since the
 // panel first looked.
 
+import { showVersion } from '../version.js';
 import { createMatcher } from '../lib/cookie-db.js';
 import { explainItems, groupByCategory, isTracking, itemKey, newSince, removalRequest, summariseNew, summariseRetention } from '../lib/stored.js';
 import { collectPageStorage, listConsentFrames, removeStored } from '../inject/collect.js';
@@ -18,6 +19,7 @@ import { aiStatus, answerQuestions, detectLanguage, explainSection, summarise, t
 import { currentLanguage, defaultLanguage, LANGUAGES, localise, setLanguage } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
+showVersion($('version'), $('update'));
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
   if (className) node.className = className;
