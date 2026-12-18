@@ -287,6 +287,9 @@ chrome.storage.session.onChanged.addListener((changes) => {
 
 const POLICY_CACHE_DAYS = 14;
 let policy = null; // { url, sameOrigin } for the tab being shown
+let thisPage = null; // the page itself, for "Explain this page"
+let explaining = ''; // address being explained right now, '' when idle
+let shownPolicyPage = ''; // the page the policy section was last worked out for
 
 const inPage = async (tab, func, args = []) => {
   const [{ result }] = await chrome.scripting.executeScript({ target: { tabId: tab.id }, func, args });
@@ -340,6 +343,8 @@ function mark(node) {
 
 async function findPolicy(tab) {
   policy = null;
+  thisPage = null;
+  $('explain-page').hidden = true;
   $('policy-result').hidden = true;
   $('policy-progress').hidden = true;
   $('policy-link').hidden = true;
@@ -354,8 +359,14 @@ async function findPolicy(tab) {
   if (looksLikePolicy(page.url, page.title)) policy = { url: page.url, sameOrigin: true };
   else [policy = null] = findPolicyLinks(page.links, page.url);
 
+  thisPage = { url: page.url, sameOrigin: true };
+  const ai = await aiStatus();
+  // Any page can be explained (terms, a licence, a contract), not only a linked policy.
+  $('explain-page').hidden = !usable(ai.summarizer) || policy?.url === page.url;
   if (!policy) {
-    $('policy-status').textContent = 'We could not find a link to a privacy policy on this page.';
+    $('policy-status').textContent = usable(ai.summarizer)
+      ? 'We could not find a link to a privacy policy on this page. If this page itself is the text you want explained, use the button below.'
+      : 'We could not find a link to a privacy policy on this page.';
     return;
   }
   $('policy-link').hidden = false;
@@ -374,7 +385,6 @@ async function findPolicy(tab) {
     return;
   }
 
-  const ai = await aiStatus();
   if (!usable(ai.summarizer)) {
     $('policy-status').textContent = 'We found the privacy policy, but this device cannot run Chrome’s on-device AI, so we cannot summarise it here. Everything above still works.';
     return;
@@ -386,10 +396,14 @@ async function findPolicy(tab) {
   $('explain').hidden = false;
 }
 
-async function explainPolicy() {
+async function explainPolicy(target = policy) {
   const tab = await currentTab();
-  if (!tab || !policy) return;
-  const target = policy;
+  if (!tab || !target || explaining) return;
+  explaining = target.url;
+  $('explain-page').hidden = true;
+  $('policy-link').hidden = false;
+  $('policy-url').textContent = target.url;
+  $('policy-url').href = target.url;
   const progress = (text) => {
     $('policy-progress').hidden = false;
     $('policy-progress').textContent = text;
@@ -418,31 +432,48 @@ async function explainPolicy() {
     const text = sections.map((s) => `${s.title}\n${s.text}`).join('\n');
 
     const points = await summarise(text, { onProgress: progress, onDownload });
-    let findings = {};
+    // Show the summary straight away; the detailed answers take longer and are added as they arrive.
+    const result = { at: Date.now(), url: target.url, language, points, findings: {}, sections };
+    const stillHere = () => explaining === target.url;
+    if (stillHere()) showPolicyResult(result);
+    localise($('policy'));
+
     if (usable((await aiStatus()).prompt)) {
       try {
-        findings = await answerQuestions(text, { onProgress: progress, onDownload });
-      } catch {}
+        result.findings = await answerQuestions(text, {
+          onProgress: progress,
+          onDownload,
+          onFindings: (soFar) => {
+            result.findings = soFar;
+            if (stillHere()) showPolicyResult(result);
+          },
+        });
+      } catch {
+        // The summary above still stands.
+      }
     }
 
-    const result = { at: Date.now(), url: target.url, language, points, findings, sections };
-    await chrome.storage.local.set({ [`policy:${target.url}`]: result });
-    if (policy !== target) return; // the user moved to another site meanwhile
+    // Cached without the full text, which can be large.
+    await chrome.storage.local.set({ [`policy:${target.url}`]: result }).catch(() => {});
     $('policy-progress').hidden = true;
-    $('policy-status').textContent = language === 'en' ? 'Read and explained on your device.' : 'Read and explained on your device. The policy was translated first, so quotes are translations.';
+    $('policy-status').textContent = language === 'en' ? 'Read and explained on your device.' : 'Read and explained on your device. The text was translated first, so quotes are translations.';
     showPolicyResult(result);
   } catch (error) {
     $('policy-progress').hidden = true;
-    $('explain').hidden = false;
+    $('explain').hidden = target !== policy;
+    $('explain-page').hidden = target === policy;
     $('policy-status').textContent =
       error.message === 'unreadable'
-        ? 'We could not read the policy page. Open it yourself and click the Agreewise icon there.'
-        : 'The on-device AI could not finish. This can happen while its model is still downloading, or on computers without enough memory. You can try again.';
+        ? 'We could not read the text of that page. Open it yourself and click the Agreewise icon there.'
+        : `The on-device AI could not finish (${error.name || 'error'}). This can happen while its model is still downloading, or on computers without enough memory. You can try again.`;
+  } finally {
+    explaining = '';
   }
   localise($('policy'));
 }
 
-$('explain').addEventListener('click', explainPolicy);
+$('explain').addEventListener('click', () => explainPolicy(policy));
+$('explain-page').addEventListener('click', () => explainPolicy(thisPage));
 
 // ---- Language ----
 
@@ -496,10 +527,11 @@ async function analyse() {
   await startBannerFinder(tab);
   await Promise.all([renderBanner(), renderTcf(tab)]);
   // Look for the policy again, unless this page's explanation is on screen or being written.
-  const keep = policy?.pageUrl === raw.url && (!$('policy-result').hidden || !$('policy-progress').hidden);
+  const pageKeyOf = (url) => url.split('#')[0];
+  const keep = Boolean(explaining) || (shownPolicyPage === pageKeyOf(raw.url) && !$('policy-result').hidden);
   if (!keep) {
     await findPolicy(tab);
-    if (policy) policy.pageUrl = raw.url;
+    shownPolicyPage = pageKeyOf(raw.url);
   }
   localise();
 }

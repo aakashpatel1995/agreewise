@@ -15,7 +15,7 @@
 import { checkFindings, chunkText, parseKeyPoints, TOPICS } from './lib/policy.js';
 
 const CHUNK = 3000; // characters per piece, as Chrome's summarisation guide suggests
-const MAX_QUESTION_CHUNKS = 14; // question-answering is slow; read at most ~40,000 characters
+const MAX_QUESTION_CHUNKS = 8; // question-answering is slow; read at most ~24,000 characters
 
 const api = (name) => globalThis[name];
 const TEXT_EN = { expectedInputs: [{ type: 'text', languages: ['en'] }], expectedOutputs: [{ type: 'text', languages: ['en'] }] };
@@ -96,7 +96,15 @@ export async function summarise(text, { onProgress, onDownload } = {}) {
     }
     partsMaker?.destroy?.();
     onProgress?.('Writing the summary');
-    return parseKeyPoints(await pointsMaker.summarize(current.slice(0, CHUNK * 2)));
+    let points = [];
+    try {
+      points = parseKeyPoints(await pointsMaker.summarize(current.slice(0, CHUNK * 2)));
+    } catch {
+      // Too long for one pass on this device: fall through to the shorter text below.
+    }
+    // Never come back empty-handed: if the model gave no list, use the part summaries as they are.
+    if (!points.length) points = current.split('\n').map((line) => line.trim()).filter(Boolean).slice(0, 8);
+    return points;
   } finally {
     pointsMaker.destroy?.();
   }
@@ -146,7 +154,7 @@ Only report what the excerpt actually says. If it says nothing relevant, return 
  * Answers whose quote is not really in the policy are thrown away.
  * @returns { [topic]: [{ answer, quote }] }
  */
-export async function answerQuestions(text, { onProgress, onDownload } = {}) {
+export async function answerQuestions(text, { onProgress, onDownload, onFindings } = {}) {
   const session = await api('LanguageModel').create({ ...TEXT_EN, initialPrompts: [{ role: 'system', content: SYSTEM_PROMPT }], monitor: monitor(onDownload) });
   const findings = [];
   try {
@@ -157,6 +165,7 @@ export async function answerQuestions(text, { onProgress, onDownload } = {}) {
       try {
         const reply = await turn.prompt(`Excerpt:\n${chunk}`, { responseConstraint: FINDINGS_SCHEMA });
         findings.push(...(JSON.parse(reply).findings ?? []));
+        onFindings?.(checkFindings(findings, text));
       } catch {
         // A piece the model could not handle is skipped, not fatal.
       } finally {

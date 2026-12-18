@@ -43,5 +43,17 @@ export async function extractPolicy(url) {
     total += text.length;
     if (total > 250_000) break; // far longer than any real policy we need to read
   }
+  // Pages that are not built from ordinary paragraphs (a licence shown as a
+  // code listing, for example): fall back to the visible text, split at blank lines.
+  if (total < 600) {
+    const source = doc === document ? (document.querySelector('main, article, [role="main"]') ?? document.body) : root;
+    const text = (doc === document ? source.innerText : source.textContent) || '';
+    const paragraphs = text.split(/\n\s*\n/).map((p) => p.replace(/\s+/g, ' ').trim()).filter((p) => p.length > 20);
+    // Only when it finds clearly more than the paragraphs did.
+    if (paragraphs.join('').length > total * 1.5 + 200) {
+      blocks.length = 0;
+      for (const paragraph of paragraphs) blocks.push({ tag: 'p', text: paragraph.slice(0, 20_000) });
+    }
+  }
   return { url: url || location.href, title: doc.title, lang: doc.documentElement.lang || '', blocks };
 }
