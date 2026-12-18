@@ -86,3 +86,13 @@ test('checkFindings drops unknown topics, unproven answers and repeats', () => {
 test('parseKeyPoints', () => {
   assert.deepEqual(parseKeyPoints('- One\n* Two\n\n• Three'), ['One', 'Two', 'Three']);
 });
+
+test('withTimeout names the step that hung, and waits while a download is busy', async () => {
+  const { withTimeout } = await import('../../src/ai.js');
+  assert.equal(await withTimeout(Promise.resolve(7), 50, 'x'), 7);
+  await assert.rejects(withTimeout(new Promise(() => {}), 20, 'writing the summary'), (e) => e.name === 'TimeoutError' && e.step === 'writing the summary');
+  let busy = 2;
+  const startedAt = Date.now();
+  await assert.rejects(withTimeout(new Promise(() => {}), 20, 'x', () => busy-- > 0));
+  assert.ok(Date.now() - startedAt >= 55);
+});

@@ -64,7 +64,12 @@
         <p id="policy-link" hidden><a id="policy-url" target="_blank" rel="noreferrer"></a></p>
         <button id="explain" type="button" class="btn primary" data-t hidden>Explain this policy</button>
         <button id="explain-page" type="button" class="btn" data-t hidden>Explain the page I am on</button>
-        <p id="policy-progress" class="note" data-t hidden></p>
+        <div id="policy-working" class="working" hidden>
+          <span class="spinner" aria-hidden="true"></span>
+          <span id="policy-progress" data-t></span>
+          <span id="policy-elapsed" class="note"></span>
+        </div>
+        <p id="ai-status" class="note"></p>
 
         <div id="policy-result" hidden>
           <h3 data-t>In short</h3>
