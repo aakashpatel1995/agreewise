@@ -265,3 +265,34 @@ blockquote {
     transform: rotate(360deg);
   }
 }
+
+#policy-queue-list {
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+}
+
+#policy-queue-list li {
+  display: flex;
+  gap: 8px;
+  padding: 4px 0;
+  border-top: 1px dashed var(--border);
+}
+
+.queue-url {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.queue-state {
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.queue-state.working {
+  color: var(--brand);
+  font-weight: 600;
+}

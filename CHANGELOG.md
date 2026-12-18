@@ -4,6 +4,7 @@ What changed in each version. Newest first.
 
 ## 0.2.2 (2026-12-18)
 
+- New: a queue. Ask for several pages to be explained and each is read in turn; the result is kept for its page.
 - Clicking "Explain this policy" now shows a spinner, the current step and a timer straight away.
 - The on-device model is started the instant you click, which Chrome requires before it will download it.
 - If the model does not answer, the panel says which step it stopped at instead of waiting for ever.

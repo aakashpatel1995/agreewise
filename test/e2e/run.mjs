@@ -211,6 +211,47 @@ try {
   await page.bringToFront();
   await sleep(800);
 
+  // ---- The queue: ask for a second page while the first is still being read ----
+  await panel.evaluate(() => chrome.storage.local.get().then((all) => chrome.storage.local.remove(Object.keys(all).filter((k) => k.startsWith('policy:')))));
+  await panel.evaluate(() => {
+    // Slow the stand-in down so the first text is still being read when the second is asked for.
+    const make = LanguageDetector.create;
+    LanguageDetector.create = async () => {
+      const made = await make();
+      const quick = made.detect;
+      made.detect = async (t) => { await new Promise((r) => setTimeout(r, 2000)); return quick(t); };
+      return made;
+    };
+  });
+  const first = await browser.newPage();
+  await first.goto(origin + '/privacy?again=1', { waitUntil: 'load' });
+  await first.bringToFront();
+  await first.triggerExtensionAction(extension);
+  await panel.waitForSelector('#explain:not([hidden])', { timeout: 10000 }).catch(() => {});
+  await panel.click('#explain');
+  const second = await browser.newPage();
+  await second.goto(origin + '/docs/LICENSE?again=1', { waitUntil: 'load' });
+  await second.bringToFront();
+  await second.triggerExtensionAction(extension);
+  await panel.waitForFunction((u) => document.getElementById('policy-url').textContent === u, { timeout: 10000 }, origin + '/docs/LICENSE?again=1').catch(() => {});
+  await panel.waitForSelector('#explain:not([hidden])', { timeout: 10000 }).catch(() => {});
+  await panel.click('#explain');
+  await sleep(300);
+  p = await policyText();
+  check('a second request waits in line instead of being ignored', p.includes('Waiting in line: 1 text ahead of this one'), p);
+  check('the queue lists both texts', /privacy\s*working now/.test(p) && /LICENSE\s*waiting/.test(p), p);
+  await panel.waitForFunction(() => document.getElementById('policy-queue').hidden && document.getElementById('policy-working').hidden, { timeout: 30000 }).catch(() => {});
+  p = await policyText();
+  check('both are finished in turn, and this page shows its own result', p.includes('Read and explained on your device.') && !(await panel.$eval('#policy-result', (e) => e.hidden)) && (await panel.$eval('#policy-queue', (e) => e.hidden)), p);
+  check('both results were saved', await panel.evaluate(() => chrome.storage.local.get().then((all) => Object.keys(all).filter((k) => k.startsWith('policy:') && k.includes('again=1')).length === 2)));
+  await first.bringToFront();
+  await panel.waitForFunction((u) => document.getElementById('policy-url').textContent === u, { timeout: 10000 }, origin + '/privacy?again=1').catch(() => {});
+  check('going back to the first page shows the first result', (await policyText()).includes('How long they keep it') || (await policyText()).includes('They collect your email'), await policyText());
+  await first.close();
+  await second.close();
+  await page.bringToFront();
+  await sleep(800);
+
   // ---- The tracking report ----
   // Chrome's permission prompt cannot be clicked by a test, so the prompt and
   // the browser-wide cookie list are replaced by stand-ins.
