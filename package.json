@@ -1,6 +1,6 @@
 {
   "name": "agreewise",
-  "version": "0.3.2",
+  "version": "0.4.0",
   "description": "Browser extension that explains cookie banners and privacy policies on your device, in your language",
   "private": true,
   "type": "module",
@@ -10,7 +10,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "build:data": "node scripts/build-cookie-db.mjs",
+    "build:data": "node scripts/build-cookie-db.mjs && node scripts/build-breaches.mjs",
     "icons": "node scripts/make-icons.mjs",
     "package": "node scripts/build.mjs && node scripts/package.mjs",
     "test": "node --test test/unit/",

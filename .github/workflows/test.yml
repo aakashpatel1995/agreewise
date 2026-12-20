@@ -2,6 +2,7 @@ name: test
 
 on:
   pull_request:
+  workflow_dispatch: # lets the weekly data refresh ask for a test run on its branch
   push:
     branches: [main]
 

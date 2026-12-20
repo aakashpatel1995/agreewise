@@ -22,7 +22,8 @@ const browser = await puppeteer.launch({
   headless: true,
   pipe: true,
   enableExtensions: [extensionPath],
-  args: ['--window-size=1400,900'],
+  // adobe.com is pointed at the local test server, to check the breach card on a listed site.
+  args: ['--window-size=1400,900', '--host-resolver-rules=MAP adobe.com 127.0.0.1'],
 });
 
 try {
@@ -220,6 +221,21 @@ try {
 
   const links = await panel.$$eval('#report-bug, #request-feature', (els) => els.map((e) => e.href));
   check('bug and feature links go to the project’s issue forms, carrying only the version', /issues\/new\?template=bug_report\.yml&version=\d+\.\d+\.\d+$/.test(links[0]) && links[1].endsWith('issues/new?template=feature_request.yml'), links.join(' '));
+
+  // ---- Known data breaches ----
+  check('no breach card on a site with no known breach', await panel.$eval('#breach', (e) => e.hidden));
+  const breached = await browser.newPage();
+  await breached.goto(`http://adobe.com:${new URL(origin).port}/`, { waitUntil: 'load' });
+  await breached.bringToFront();
+  await breached.triggerExtensionAction(extension);
+  await panel.waitForFunction(() => document.getElementById('site').textContent === 'adobe.com', { timeout: 10000 }).catch(() => {});
+  const breachText = await panel.$eval('#breach', (e) => (e.hidden ? '(hidden)' : e.innerText));
+  check('a breached site is flagged with date, size and what leaked', /adobe\.com ha(d|s had) .*known data breach/.test(breachText) && breachText.includes('October 2013') && breachText.includes('million accounts were affected') && breachText.includes('Leaked: ') && breachText.includes('Passwords'), breachText);
+  check('the breach card credits its source and says nothing was looked up', breachText.includes('Have I Been Pwned') && breachText.includes('nothing was looked up online'), breachText);
+  await breached.close();
+  await page.bringToFront();
+  await panel.waitForFunction(() => document.getElementById('site').textContent === 'localhost', { timeout: 10000 }).catch(() => {});
+  check('the card goes away again on the other site', await panel.$eval('#breach', (e) => e.hidden));
 
   // ---- Failures say what went wrong ----
   await panel.evaluate(() => chrome.storage.local.get().then((all) => chrome.storage.local.remove(Object.keys(all).filter((k) => k.startsWith('policy:')))));

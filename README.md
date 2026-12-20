@@ -11,6 +11,7 @@ Click the toolbar icon on any site and a side panel shows:
 4. **Decline**: one click presses the banner's own reject path, using DuckDuckGo's open-source autoconsent rules, then checks the site recorded it.
 5. **What the privacy policy says**: Chrome's built-in on-device AI summarises the policy and answers fixed questions (what is collected, who gets it, how long it is kept, your rights). Every answer must quote the policy; answers whose quote is not really in the policy are thrown away.
    Requests line up: you can ask for several pages, they are read one after another, and each result is kept for its page.
+   **Known data breaches** of the site are flagged at the top, from a bundled copy of the Have I Been Pwned list (refreshed weekly by `.github/workflows/refresh-data.yml`, or by hand with `npm run build:data`). No lookup is sent.
 6. **Your language**: the panel is translated on the device into any of the 39 languages Chrome's Translator supports.
 
 7. **Who is tracking you** (opt-in): a report across your whole browser of which companies hold tracking cookies, on how many sites, kept until when, and who is still there since your last check. One click removes them all, or one company's, without signing you out.

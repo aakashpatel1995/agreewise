@@ -1,0 +1,60 @@
+name: refresh data
+
+# Once a week, download the latest breach list and cookie database. If anything
+# changed, put the new data on a branch as a new patch version and propose it.
+# A person still has to approve and merge it, and push the version tag.
+on:
+  schedule:
+    - cron: '17 6 * * 1' # Mondays, 06:17 UTC
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    env:
+      PUPPETEER_SKIP_DOWNLOAD: 'true'
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build:data
+      - name: Stop if nothing changed
+        id: diff
+        run: |
+          if git diff --quiet -- data; then echo "changed=false" >> "$GITHUB_OUTPUT"; else echo "changed=true" >> "$GITHUB_OUTPUT"; fi
+      - name: Make a new patch version and test it
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          npm run release -- patch "Refreshed the list of known data breaches and the cookie database."
+          npm run build
+          npm test
+      - name: Push the branch and propose it
+        if: steps.diff.outputs.changed == 'true'
+        run: |
+          version=$(node -p "require('./manifest.json').version")
+          branch="data-refresh-$version"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout -b "$branch"
+          git add -A
+          git commit -m "Refresh breach list and cookie database ($version)"
+          git push --force origin "$branch"
+          # Pull requests opened by this job do not start the test workflow by themselves.
+          gh workflow run test.yml --ref "$branch" || true
+          body="Weekly data refresh: the list of known data breaches (Have I Been Pwned) and the cookie database. Unit tests passed in the refresh job. After merging, push the tag v$version to publish the release."
+          if ! gh pr create --base main --head "$branch" --title "Refresh breach list and cookie database ($version)" --body "$body"; then
+            # The repository does not let workflows open pull requests: leave a note with a link instead.
+            gh issue create --title "Data refresh $version is ready" --body "$body
+
+          Open the pull request here: ${{ github.server_url }}/${{ github.repository }}/compare/main...$branch?expand=1"
+          fi
