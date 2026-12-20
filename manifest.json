@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Agreewise",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "description": "Explains what a site stores, what its cookie banner is asking, and what its privacy policy says. On your device, in your language.",
   "minimum_chrome_version": "138",
   "icons": {

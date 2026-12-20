@@ -35,3 +35,7 @@ The use of information received from Chrome APIs adheres to the Chrome Web Store
 ## Contact
 
 Open an issue on the project's repository.
+
+## Reporting a bug or suggesting a feature
+
+The links at the bottom of the panel open a public form on GitHub in a new tab, with only the Agreewise version filled in. Nothing is sent unless you write and submit the form yourself, and GitHub's own privacy terms apply there.

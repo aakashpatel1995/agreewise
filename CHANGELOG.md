@@ -2,6 +2,13 @@
 
 What changed in each version. Newest first.
 
+## 0.3.1 (2026-12-19)
+
+- New: "Report a bug" and "Suggest a feature" links in the panel and the tracking report. They open the project's public GitHub forms; nothing is sent automatically.
+- Every failure in the policy explainer now says what went wrong: page could not be fetched (with the site's error number), page had no readable text, overview or detailed answers failed (with the reason), or parts were skipped.
+- Refusing access for a banner in a frame now shows a message instead of doing nothing.
+- Store listing kit: screenshots and updated listing text.
+
 ## 0.3.0 (2026-12-18)
 
 - New: an at-a-glance overview of a policy. Four yes/no tiles (advertising, sharing, selling, deletion), a "Kept for" banner and chips for the kinds of data the policy mentions.

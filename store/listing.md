@@ -19,7 +19,9 @@ Click the icon on any site to see:
 • An optional report of every company tracking you across your browser, who is still there since last time, and one click to remove them
 • What the cookie banner is really asking for, purpose by purpose
 • A button that declines non-essential cookies for you, and tells you honestly whether it worked
-• A plain summary of the privacy policy, with the policy's own words quoted next to every claim
+• The privacy policy at a glance: is your data used for advertising, shared, sold, can you delete it, and how long it is kept
+• A plain summary of the policy, with the policy's own words quoted in the details
+• Works on terms, licences and other legal pages too; ask for several pages and they are read in turn
 
 Private by design
 • No account, no server, no analytics
@@ -49,7 +51,21 @@ Explain to the user what a website stores and asks consent for, and let them dec
 
 ## Data usage form
 
-Collects no user data. Certify: not sold, not used for unrelated purposes, not used for creditworthiness.
+Nothing is transmitted off the device, so tick no data types. Certify all three: not sold, not used for unrelated purposes, not used for creditworthiness.
+
+The store's rules (in force since 1 August 2026) still want local handling disclosed, which the description and privacy policy do: Agreewise reads cookie names, storage names, the banner and the policy text of the tab you click on, on your device only.
+
+**Privacy policy URL:** https://github.com/aakashpatel1995/agreewise/blob/main/PRIVACY.md
+
+## Screenshots (1280x800)
+
+In `store/screenshots/`: `1-stored.png`, `2-banner.png`, `3-policy.png`, `4-report.png`. Rebuild with `SHOTS=<folder> npm run test:e2e && node scripts/make-store-shots.mjs <folder>`. They show the test site, not a real one.
+
+**Store icon:** `icons/icon128.png`. **Upload:** `dist/agreewise-<version>.zip`.
+
+## Note for the reviewer
+
+To test: open any site with a cookie banner and click the toolbar icon; the side panel opens. Policy summaries need Chrome's built-in on-device model (desktop, see chrome://on-device-internals); without it the rest still works. No account or sign-in exists.
 
 ## Remote code
 

@@ -107,3 +107,12 @@ th {
   color: var(--muted);
   font-size: 11px;
 }
+
+.feedback {
+  margin: 10px 0 2px;
+  font-size: 13px;
+}
+
+.feedback-note {
+  margin: 0 0 6px;
+}
