@@ -2,6 +2,10 @@
 
 What changed in each version. Newest first.
 
+## 0.3.2 (2026-12-20)
+
+- New logo: a cookie with a bite taken out and a tick on it.
+
 ## 0.3.1 (2026-12-19)
 
 - New: "Report a bug" and "Suggest a feature" links in the panel and the tracking report. They open the project's public GitHub forms; nothing is sent automatically.
