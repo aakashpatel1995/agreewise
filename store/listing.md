@@ -13,6 +13,7 @@ Every site asks you to accept cookies. Almost none explain what that means. Agre
 
 Click the icon on any site to see:
 
+• Whether the site has had a known data breach: when, how many accounts, and what leaked (checked on your device; source: Have I Been Pwned)
 • What the site has stored on your device, grouped by purpose, with who it belongs to and how long it is kept
 • What was added after you answered the banner
 • One-click removal of tracking items, or of everything the site stored

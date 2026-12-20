@@ -13,3 +13,7 @@ Changes made: `scripts/build-cookie-db.mjs` keeps the name, category, data contr
 ## Consent framework purposes
 
 The purpose numbers in `src/lib/purposes.js` follow the IAB Europe Transparency and Consent Framework. The labels and explanations are our own wording, not IAB Europe's text.
+
+## Have I Been Pwned breach list
+
+`data/breaches.json` is compiled from the public breach list of Have I Been Pwned, https://haveibeenpwned.com/, licensed under the Creative Commons Attribution 4.0 International License (https://creativecommons.org/licenses/by/4.0/). It was shortened to the site, date, number of accounts and kinds of data for each breach. The extension shows the source wherever this data appears.

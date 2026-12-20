@@ -17,6 +17,7 @@ import { extractPolicy, listLinks } from '../inject/policy.js';
 import { findPolicyLinks, looksLikePolicy, splitSections, TOPICS } from '../lib/policy.js';
 import { aiStatus, answerQuestions, detectLanguage, explainSection, glance, startModels, summarise, translate, usable } from '../ai.js';
 import { dataTypesMentioned, tiles } from '../lib/glance.js';
+import { describeBreach, findBreaches, summariseBreaches } from '../lib/breaches.js';
 import { currentLanguage, defaultLanguage, LANGUAGES, localise, setLanguage } from './i18n.js';
 
 const $ = (id) => document.getElementById(id);
@@ -30,6 +31,30 @@ const el = (tag, className, text) => {
 };
 
 const match = createMatcher(await (await fetch(chrome.runtime.getURL('data/cookies.json'))).json());
+// Known data breaches, bundled with the extension. Sites are compared with it here; no lookup is sent.
+const breachData = await (await fetch(chrome.runtime.getURL('data/breaches.json'))).json().catch(() => null);
+
+const MAX_BREACHES_SHOWN = 3;
+function renderBreaches(hostname) {
+  const found = findBreaches(hostname, breachData);
+  $('breach').hidden = !found;
+  if (!found) return;
+  $('breach-summary').textContent = summariseBreaches(found);
+  const rows = found.breaches.slice(0, MAX_BREACHES_SHOWN).map((breach) => {
+    const { when, what, leaked } = describeBreach(breach);
+    const li = el('li');
+    const line = el('span');
+    line.append(mark(el('span', 'when', when)), ': ', mark(el('span', '', what)));
+    li.append(line);
+    if (leaked) li.append(mark(el('span', 'leaked', `Leaked: ${leaked}`)));
+    return li;
+  });
+  const more = found.breaches.length - MAX_BREACHES_SHOWN;
+  if (more > 0) rows.push(mark(el('li', 'note', more === 1 ? 'And 1 earlier breach.' : `And ${more} earlier breaches.`)));
+  $('breach-list').replaceChildren(...rows);
+  $('breach-checked').textContent = `Checked on your device against a list from ${breachData.updated}; nothing was looked up online.`;
+}
+
 
 async function currentTab() {
   const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
@@ -672,6 +697,7 @@ async function analyse() {
   $('no-access').hidden = true;
   $('report').hidden = false;
   $('site').textContent = new URL(raw.url).hostname;
+  renderBreaches(new URL(raw.url).hostname);
 
   const items = explainItems(raw, match);
 

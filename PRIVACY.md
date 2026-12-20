@@ -39,3 +39,7 @@ Open an issue on the project's repository.
 ## Reporting a bug or suggesting a feature
 
 The links at the bottom of the panel open a public form on GitHub in a new tab, with only the Agreewise version filled in. Nothing is sent unless you write and submit the form yourself, and GitHub's own privacy terms apply there.
+
+## Data breach check
+
+Agreewise carries a copy of the public list of known data breaches from Have I Been Pwned. The site you are looking at is compared with that copy on your device. No lookup is sent, so nobody learns which sites you visit. Agreewise cannot tell whether your own account was in a breach; that would need your email address, which it never asks for.
