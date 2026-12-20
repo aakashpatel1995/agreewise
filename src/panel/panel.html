@@ -78,6 +78,7 @@
         <div id="policy-result" hidden>
           <!-- At a glance: readable in a few seconds. -->
           <div id="policy-tiles" class="tiles"></div>
+          <p id="policy-glance-note" class="note" data-t hidden></p>
           <p id="policy-kept" class="kept" data-t hidden></p>
           <div id="policy-collects" hidden>
             <h3 data-t>The policy mentions collecting</h3>
@@ -103,6 +104,9 @@
       <p><button id="open-report" type="button" class="link" data-t>Who has been tracking me across all sites?</button></p>
       <p data-t>Agreewise only looks at a tab when you click its icon there. Nothing leaves your device.</p>
     </footer>
+
+    <p class="feedback"><a id="report-bug" target="_blank" rel="noopener" data-t>Report a bug</a> · <a id="request-feature" target="_blank" rel="noopener" data-t>Suggest a feature</a></p>
+    <p class="note feedback-note" data-t>These open a public page on GitHub. Nothing is sent unless you write and submit it yourself.</p>
 
     <p class="version"><span id="version"></span> <button id="update" type="button" class="link" hidden></button></p>
 

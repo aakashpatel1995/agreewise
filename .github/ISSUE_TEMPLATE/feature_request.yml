@@ -1,0 +1,14 @@
+name: Suggest a feature
+description: An idea that would make Agreewise more useful.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like Agreewise to do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What problem would it solve for you?

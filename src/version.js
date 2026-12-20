@@ -52,3 +52,12 @@ export async function showVersion(versionEl, updateEl) {
     if (updateReady) chrome.storage.local.remove('updateReady'); // already on it
   }
 }
+
+const ISSUES = 'https://github.com/aakashpatel1995/agreewise/issues/new';
+
+/** Point the "report a bug" and "suggest a feature" links at the project's public issue forms. Only the version is filled in. */
+export function showFeedbackLinks(bugEl, featureEl) {
+  const version = chrome.runtime.getManifest().version;
+  if (bugEl) bugEl.href = `${ISSUES}?template=bug_report.yml&version=${encodeURIComponent(version)}`;
+  if (featureEl) featureEl.href = `${ISSUES}?template=feature_request.yml`;
+}

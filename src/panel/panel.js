@@ -5,7 +5,7 @@
 // each item from the bundled cookie database, and shows what is new since the
 // panel first looked.
 
-import { showVersion } from '../version.js';
+import { showFeedbackLinks, showVersion } from '../version.js';
 import { createMatcher } from '../lib/cookie-db.js';
 import { explainItems, groupByCategory, isTracking, itemKey, newSince, removalRequest, summariseNew, summariseRetention } from '../lib/stored.js';
 import { collectPageStorage, listConsentFrames, removeStored } from '../inject/collect.js';
@@ -21,6 +21,7 @@ import { currentLanguage, defaultLanguage, LANGUAGES, localise, setLanguage } fr
 
 const $ = (id) => document.getElementById(id);
 showVersion($('version'), $('update'));
+showFeedbackLinks($('report-bug'), $('request-feature'));
 const el = (tag, className, text) => {
   const node = document.createElement(tag);
   if (className) node.className = className;
@@ -251,7 +252,11 @@ $('reach').addEventListener('click', async () => {
   if (!tab || !reachOrigins.length) return;
   // Chrome shows its own prompt naming these addresses; the user can refuse.
   const granted = await chrome.permissions.request({ origins: reachOrigins.map((o) => `${o}/*`) }).catch(() => false);
-  if (!granted) return;
+  if (!granted) {
+    $('reach-text').textContent = 'Access was not allowed, so the banner could not be declined. You can answer it yourself on the page, or press the button to try again.';
+    localise($('reach-box'));
+    return;
+  }
   await chrome.runtime.sendMessage({ type: 'reachBanner', tabId: tab.id });
   lookingSince = Date.now();
   clearTimeout(lookTimer);
@@ -308,6 +313,8 @@ function showPolicyResult(result) {
     }),
   );
   $('policy-tiles').hidden = result.glance === null; // null = this device cannot answer them
+  $('policy-glance-note').hidden = !result.glanceNote;
+  $('policy-glance-note').textContent = result.glanceNote ?? '';
   $('policy-kept').hidden = !result.glance?.retention;
   $('policy-kept').textContent = result.glance?.retention ? `Kept for: ${result.glance.retention}` : '';
   const mentions = result.mentions ?? [];
@@ -324,7 +331,8 @@ function showPolicyResult(result) {
       findings.push(el('blockquote', '', `“${finding.quote}”`)); // the policy's own words: never translated
     }
   }
-  if (!findings.length) findings.push(mark(el('p', 'note', 'The model found nothing it could back up with a quote.')));
+  if (!findings.length) findings.push(mark(el('p', 'note', result.findingsNote ?? 'The model found nothing it could back up with a quote.')));
+  else if (result.findingsNote) findings.push(mark(el('p', 'note', result.findingsNote)));
   $('policy-findings').replaceChildren(...findings);
 
   $('policy-sections').replaceChildren(
@@ -371,6 +379,8 @@ async function findPolicy(tab) {
   try {
     page = await inPage(tab, listLinks);
   } catch {
+    $('policy-status').textContent = 'We could not look at this page for a privacy policy. Refresh the page and click the Agreewise icon again.';
+    localise($('policy'));
     return;
   }
   if (looksLikePolicy(page.url, page.title)) policy = { url: page.url, sameOrigin: true };
@@ -440,10 +450,17 @@ const activeJob = (url) => {
 /** The text the policy section is about right now: the linked policy if it has a job, else this page, else the policy. */
 const shownTarget = () => [policy, thisPage].find((t) => t && jobFor(t.url)) ?? policy ?? thisPage;
 
+/** A short reason for a failed model step, for troubleshooting. */
+const reason = (error) => (error?.name === 'TimeoutError' ? `no answer while ${error.step}` : `${error?.name || 'error'}${error?.message ? `: ${error.message}` : ''}`);
+
 const failureText = (error) =>
-  error.message === 'unreadable'
-    ? 'We could not read the text of that page. Open it yourself and click the Agreewise icon there.'
-    : error.name === 'TimeoutError'
+  error.message === 'unreachable'
+    ? `The site did not let us fetch that page${error.status ? ` (it answered with error ${error.status})` : ''}. Open the link yourself, then click the Agreewise icon there.`
+    : error.message === 'empty'
+      ? 'We opened that page but found no readable text on it. Some sites only build the text after the page loads: open the link yourself, wait for it to appear, then click the Agreewise icon there.'
+      : error.message === 'unreadable'
+        ? 'We could not read that page. Refresh it and click the Agreewise icon again.'
+        : error.name === 'TimeoutError'
       ? `The on-device AI did not answer while ${error.step}. It may still be downloading its model in the background (this can take a long time on the first use), or this computer may not have enough memory. You can try again in a few minutes.`
       : `The on-device AI could not finish (${error.name || 'error'}${error.message ? `: ${error.message}` : ''}). You can try again.`;
 
@@ -533,11 +550,13 @@ async function runJob(job) {
       progress('Filling in the overview');
       try {
         job.result.glance = await glance(`${points.join('\n')}\n${digest}`.slice(0, 5000), { models });
-      } catch {
+      } catch (error) {
         job.result.glance = null;
+        job.result.glanceNote = `The quick overview could not be filled in (${reason(error)}). The summary below is still complete.`;
       }
     } else {
       job.result.glance = null;
+      job.result.glanceNote = 'The quick overview needs a part of Chrome’s on-device AI that this computer does not have. The summary below is still complete.';
     }
     renderJobs();
 
@@ -552,9 +571,13 @@ async function runJob(job) {
             renderJobs();
           },
         });
-      } catch {
-        // The summary above still stands.
+        if (job.result.findings.skipped) job.result.findingsNote = `${job.result.findings.skipped} part(s) of the text could not be checked, so some details may be missing.`;
+      } catch (error) {
+        // The summary above still stands; say why the details are missing.
+        job.result.findingsNote = `The detailed answers could not be produced (${reason(error)}).`;
       }
+    } else {
+      job.result.findingsNote = 'Detailed answers need a part of Chrome’s on-device AI that this computer does not have.';
     }
     await chrome.storage.local.set({ [`policy:${job.url}`]: job.result }).catch(() => {});
     job.state = 'done';
@@ -606,9 +629,10 @@ async function explainPolicy(target = policy) {
     const tab = await currentTab();
     if (!tab) throw new Error('unreadable');
     const page = await inPage(tab, extractPolicy, [target.url]);
-    if (!page || page.error || !page.blocks?.length) throw new Error('unreadable');
-    const sections = splitSections(page.blocks);
-    if (!sections.length) throw new Error('unreadable');
+    if (page?.error === 'fetch-failed') throw Object.assign(new Error('unreachable'), { status: page.status });
+    if (!page || page.error) throw new Error('unreadable');
+    const sections = page.blocks?.length ? splitSections(page.blocks) : [];
+    if (!sections.length) throw new Error('empty');
     job.sections = sections;
     job.lang = page.lang;
   } catch (error) {

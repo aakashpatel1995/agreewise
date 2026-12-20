@@ -27,7 +27,7 @@ export async function extractPolicy(url) {
     } catch {
       return { error: 'fetch-failed' };
     }
-    if (!response.ok) return { error: 'fetch-failed' };
+    if (!response.ok) return { error: 'fetch-failed', status: response.status };
     doc = new DOMParser().parseFromString(await response.text(), 'text/html');
   }
   const root = (doc.querySelector('main, article, [role="main"]') ?? doc.body).cloneNode(true);

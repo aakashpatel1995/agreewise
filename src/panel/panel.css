@@ -377,3 +377,12 @@ blockquote {
 #policy-more {
   margin-top: 10px;
 }
+
+.feedback {
+  margin: 10px 16px 2px;
+  font-size: 13px;
+}
+
+.feedback-note {
+  margin: 0 16px 6px;
+}

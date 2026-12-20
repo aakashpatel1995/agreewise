@@ -233,6 +233,9 @@ ${digest}`,
 export async function answerQuestions(text, { onProgress, onDownload, onFindings, models } = {}) {
   const session = await (models?.session ?? api('LanguageModel').create({ ...TEXT_EN, initialPrompts: [{ role: 'system', content: SYSTEM_PROMPT }], monitor: monitor(onDownload) }));
   const findings = [];
+  let failed = 0;
+  let skipped = 0;
+  let lastError = null;
   try {
     const chunks = chunkText(text, CHUNK).slice(0, MAX_QUESTION_CHUNKS);
     for (const [i, chunk] of chunks.entries()) {
@@ -242,14 +245,22 @@ export async function answerQuestions(text, { onProgress, onDownload, onFindings
         const reply = await withTimeout(turn.prompt(`Excerpt:\n${chunk}`, { responseConstraint: FINDINGS_SCHEMA }), 120_000, 'checking the details');
         findings.push(...(JSON.parse(reply).findings ?? []));
         onFindings?.(checkFindings(findings, text));
-      } catch {
+      } catch (error) {
         // A piece the model could not handle is skipped, not fatal.
+        failed += 1;
+        lastError = error;
       } finally {
         turn.destroy?.();
       }
     }
+    // If no piece could be handled at all, that is a failure to report, not "nothing found".
+    if (failed === chunks.length && lastError) throw lastError;
+    skipped = failed;
   } finally {
     if (!models?.session) session.destroy?.();
   }
-  return checkFindings(findings, text);
+  const checked = checkFindings(findings, text);
+  // Not enumerable, so it is not saved or drawn as a topic.
+  Object.defineProperty(checked, 'skipped', { value: skipped, enumerable: false });
+  return checked;
 }

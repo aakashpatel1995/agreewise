@@ -129,10 +129,10 @@ try {
       const session = {
         clone: async () => session,
         destroy() {},
-        prompt: async (text) => text.includes('answer each question') ? JSON.stringify({ ads: 'yes', shared: 'yes', sold: 'not_stated', deletable: 'banana', retention: 'seven years' }) : JSON.stringify({ findings: [
+        prompt: async (text) => { if (globalThis.__failPrompts) throw new DOMException('model crashed', 'UnknownError'); return text.includes('answer each question') ? JSON.stringify({ ads: 'yes', shared: 'yes', sold: 'not_stated', deletable: 'banana', retention: 'seven years' }) : JSON.stringify({ findings: [
           { topic: 'retention', answer: 'Order history is kept for seven years.', quote: 'We keep your order history for seven years.' },
           { topic: 'sold', answer: 'They sell your data to anyone.', quote: 'We sell all your personal data to anyone who pays.' },
-        ] }),
+        ] }); },
       };
       return session;
     } };
@@ -197,7 +197,7 @@ try {
   // Optional: save pictures of the panel (SHOTS=/some/folder npm run test:e2e).
   if (process.env.SHOTS) {
     await page.bringToFront();
-    await panel.setViewport({ width: 400, height: 900 });
+    await panel.setViewport({ width: 400, height: 900, deviceScaleFactor: 2 });
     await panel.$$eval('#stored-groups details', (els) => els[0] && (els[0].open = true));
     await sleep(300);
     await panel.screenshot({ path: path.join(process.env.SHOTS, 'panel.png'), fullPage: true });
@@ -215,6 +215,28 @@ try {
   p = await policyText();
   check('its text is read even without paragraphs, and the result is shown', p.includes('They collect your email and address.') && !(await panel.$eval('#policy-result', (e) => e.hidden)), p);
   await licence.close();
+  await page.bringToFront();
+  await sleep(800);
+
+  const links = await panel.$$eval('#report-bug, #request-feature', (els) => els.map((e) => e.href));
+  check('bug and feature links go to the project’s issue forms, carrying only the version', /issues\/new\?template=bug_report\.yml&version=\d+\.\d+\.\d+$/.test(links[0]) && links[1].endsWith('issues/new?template=feature_request.yml'), links.join(' '));
+
+  // ---- Failures say what went wrong ----
+  await panel.evaluate(() => chrome.storage.local.get().then((all) => chrome.storage.local.remove(Object.keys(all).filter((k) => k.startsWith('policy:')))));
+  await panel.evaluate(() => { globalThis.__failPrompts = true; });
+  const broken = await browser.newPage();
+  await broken.goto(origin + '/privacy?broken=1', { waitUntil: 'load' });
+  await broken.bringToFront();
+  await broken.triggerExtensionAction(extension);
+  await panel.waitForFunction((u) => document.getElementById('policy-url').textContent === u, { timeout: 10000 }, origin + '/privacy?broken=1').catch(() => {});
+  await panel.waitForSelector('#explain:not([hidden])', { timeout: 10000 }).catch(() => {});
+  await panel.click('#explain');
+  await panel.waitForFunction(() => document.getElementById('policy').textContent.includes('Read and explained on your device.'), { timeout: 20000 }).catch(() => {});
+  p = await policyText();
+  check('a failed overview says so, and the summary still shows', p.includes('The quick overview could not be filled in (UnknownError: model crashed)') && p.includes('They share your email with advertisers.'), p);
+  check('failed detailed answers say why', p.includes('The detailed answers could not be produced (UnknownError: model crashed).'), p);
+  await panel.evaluate(() => { globalThis.__failPrompts = false; });
+  await broken.close();
   await page.bringToFront();
   await sleep(800);
 
@@ -297,7 +319,7 @@ try {
   check('next check says who is still tracking', r === 'Since your last check earlier today: 1 still tracking you, 0 new, 2 gone.', r);
   check('no script errors in the report', reportErrors.length === 0, reportErrors.join(' | '));
   if (process.env.SHOTS) {
-    await report.setViewport({ width: 1000, height: 800 });
+    await report.setViewport({ width: 1000, height: 800, deviceScaleFactor: 2 });
     await report.screenshot({ path: path.join(process.env.SHOTS, 'report.png'), fullPage: true });
   }
   await report.close();
