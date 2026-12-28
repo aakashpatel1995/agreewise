@@ -2,6 +2,10 @@
 
 What changed in each version. Newest first.
 
+## 0.4.1 (2026-12-28)
+
+- Refreshed the list of known data breaches and the cookie database.
+
 ## 0.4.0 (2026-12-20)
 
 - New: a warning when the site you are on has had a known data breach, with the date, number of accounts and kinds of data leaked. The list (from Have I Been Pwned, CC BY 4.0) is bundled and checked on your device; no lookup is sent.
